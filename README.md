@@ -121,12 +121,18 @@ tests run with `silent`). Pass your own `logger` in `GameServerOptions` to chang
 | `warn`  | a push to a live stream failing                                                                  |
 | `info`  | games starting and finishing, requests rejected with a 4xx (with the error code), the stats line |
 | `debug` | every request, games created, players joining, moves, deadlines, streams opening and closing     |
+| `trace` | verbose mode: adds each request body, cut to 1,024 characters                                    |
 
 Requests carry the route pattern, game id, status, duration and a request id, which is also returned in
-the `x-request-id` header. Keys, the `Authorization` header and request bodies are never logged. Each move
+the `x-request-id` header. Keys, the `Authorization` header and response bodies are never logged. Each move
 is logged at `debug`, as the game's `parseMove` returned it, so a client can't put anything else in the log.
 It's off by default because in a hidden-information game a move is a secret until it's revealed; anyone who
 can read the logs can read the store anyway.
+
+For debugging a client, `LOG_LEVEL=trace` is a verbose mode that also logs each request body, including
+invalid and rejected ones, on a `request body` line with the same request id. Bodies are cut to 1,024
+characters with control characters escaped, and a body is logged only if the server read it, so one over
+the size limit isn't. Response bodies are never logged: the join response carries the player's key.
 
 Every 10 s (`statsIntervalMs`) the server logs a `stats` line: requests per second by status class,
 open streams, games started, finished and in progress, moves, event-loop utilization and delay, and memory.

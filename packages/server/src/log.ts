@@ -12,9 +12,11 @@ export type { Logger };
  * - info:  games starting and finishing, requests rejected with a 4xx, periodic stats.
  * - debug: every request, game created, player joined, each move (as the game parsed it) and deadline,
  *          streams opening and closing.
+ * - trace: verbose mode. Adds each request body, cut to 1,024 characters.
  *
- * Never logged: player keys, the Authorization header, and request bodies. Moves are logged only at debug,
- * after the game has parsed them, because a move in a hidden-information game is a secret until it's revealed.
+ * Never logged: player keys, the Authorization header, and response bodies. Moves are logged only at debug,
+ * after the game has parsed them, and raw request bodies only at trace, because a move in a
+ * hidden-information game is a secret until it's revealed.
  */
 export function defaultLogger(): Logger {
   return pino({ level: process.env.LOG_LEVEL ?? 'info' });

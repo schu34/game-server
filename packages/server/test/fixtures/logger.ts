@@ -9,4 +9,4 @@ export function captureLogger(level = 'debug') {
   return { logger, entries };
 }
 
-export const LEVEL = { debug: 20, info: 30, warn: 40, error: 50 } as const;
+export const LEVEL = { trace: 10, debug: 20, info: 30, warn: 40, error: 50 } as const;

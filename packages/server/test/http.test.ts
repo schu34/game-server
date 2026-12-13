@@ -228,6 +228,52 @@ describe('logging', () => {
     for (const secret of [ann.key, ben.key, 'not part of the move'])
       assert.ok(!text.includes(secret), `logged ${secret}`);
     assert.ok(!JSON.stringify(requests).includes('"add"'), 'logged a request body');
+    assert.ok(!entries.some((e) => e.msg === 'request body'), 'logged a body below trace');
+  });
+
+  it('logs request bodies at trace (verbose mode): cut short, control characters escaped, never a key', async () => {
+    const verbose = captureLogger('trace');
+    const { server: traced } = createGameServer({
+      registry: new GameRegistry().register(counterGame),
+      logger: verbose.logger,
+    });
+    await new Promise<void>((resolve) => traced.listen(0, resolve));
+    const url = `http://localhost:${(traced.address() as AddressInfo).port}`;
+    const post = (path: string, body: string) =>
+      fetch(url + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body }).then((r) =>
+        r.json(),
+      );
+    try {
+      const game = (await post('/games', '{"type":"counter"}')) as { id: string };
+      const joined = (await post(`/games/${game.id}/players`, '{"name":"ann"}')) as { key: string };
+      await post(`/games/${game.id}/players`, '{"name":\u001b[31m'); // invalid JSON with an escape code: 400
+      await post(`/games/${game.id}/players`, JSON.stringify({ name: 'x'.repeat(2000) })); // too long: 400
+      await post(`/games/${game.id}/players`, 'y'.repeat(70 * 1024)); // over the size limit: never read
+      await fetch(`${url}/games/${game.id}`); // a GET has no body
+
+      const bodies = verbose.entries.filter((e) => e.msg === 'request body');
+      assert.deepEqual(
+        bodies.map((e) => [e.level, e.body]),
+        [
+          [LEVEL.trace, '{"type":"counter"}'],
+          [LEVEL.trace, '{"name":"ann"}'],
+          [LEVEL.trace, '{"name":\\u001b[31m'],
+          [LEVEL.trace, `{"name":"${'x'.repeat(1024 - 9)}… (2011 chars)`],
+        ],
+      );
+      const requests = verbose.entries.filter((e) => e.msg === 'request' || e.msg === 'request rejected');
+      assert.deepEqual(
+        bodies.map((e) => e.requestId),
+        requests
+          .filter((e) => e.method === 'POST')
+          .slice(0, 4) // the fifth POST was over the size limit, so its body was never read
+          .map((e) => e.requestId),
+      );
+      assert.ok(!JSON.stringify(verbose.entries).includes(joined.key), 'logged a key');
+    } finally {
+      traced.closeAllConnections();
+      traced.close();
+    }
   });
 
   it('logs games starting and finishing at info', async () => {

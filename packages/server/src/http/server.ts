@@ -137,7 +137,7 @@ export function createGameApp(
 ): Hono {
   const app = new Hono();
 
-  // One log line per request. Never the headers (they carry keys) or bodies (moves can be secret).
+  // One log line per request. Never the headers: they carry keys. The body only at trace (see `bodyForLog`).
   app.use(async (c, next) => {
     const start = performance.now();
     const requestId = randomUUID();
@@ -160,6 +160,11 @@ export function createGameApp(
     if (status >= 500) logger.error(fields, 'request failed');
     else if (status >= 400) logger.info(fields, 'request rejected');
     else logger.debug(fields, 'request');
+
+    if (logger.isLevelEnabled('trace')) {
+      const body = await bodyForLog(c);
+      if (body) logger.trace({ requestId, body }, 'request body');
+    }
   });
 
   // Keys travel in the Authorization header (never cookies), so a wildcard origin is safe.
@@ -307,6 +312,25 @@ function matchedRoute(c: Context): string | undefined {
   } catch {
     return undefined;
   }
+}
+
+const MAX_LOGGED_BODY = 1024;
+
+/**
+ * The request body as the handler read it, for verbose (trace) logging: cut to 1,024 characters, with control
+ * characters escaped so a pretty-printed log can't carry terminal escape codes. Undefined if no handler
+ * read the body (GETs, or one the size limit rejected), so logging never reads a body itself.
+ * Request bodies never carry keys; they travel in the Authorization header.
+ */
+async function bodyForLog(c: Context): Promise<string | undefined> {
+  if (!('text' in c.req.bodyCache)) return undefined;
+  const text = await c.req.text().catch(() => undefined); // the cached copy; it rejects if reading failed
+  if (!text) return undefined;
+  const cut = text.length > MAX_LOGGED_BODY ? `${text.slice(0, MAX_LOGGED_BODY)}… (${text.length} chars)` : text;
+  return cut.replace(
+    /[\u0000-\u001f\u007f-\u009f]/g,
+    (ch: string) => `\\u${ch.charCodeAt(0).toString(16).padStart(4, '0')}`,
+  );
 }
 
 /** The bearer token, '' if the header is malformed, or undefined if there is none. */
