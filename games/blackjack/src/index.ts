@@ -15,7 +15,7 @@
  */
 import { createHash } from 'node:crypto';
 import { produce } from 'immer';
-import { defineGame, err, ok, type Outcome, type PlayerId } from '@gs/sdk';
+import { defineGame, err, ok, type Outcome, type PlayerId, type Result } from '@gs/sdk';
 
 /** Rank then suit, e.g. "AS", "TD", "7H". */
 export type Card = string;
@@ -204,7 +204,7 @@ export const blackjack = defineGame<BlackjackState, BlackjackMove, Config>({
   minPlayers: 1,
   maxPlayers: 6, // one deck is always enough: six busts and a dealer can't use all 52 cards
 
-  parseConfig(input) {
+  parseConfig(input): Result<Config> {
     const { hands = 5 } = (input ?? {}) as { hands?: unknown };
     if (!Number.isInteger(hands) || (hands as number) < 1 || (hands as number) > MAX_HANDS) {
       return err(`hands must be an integer from 1 to ${MAX_HANDS}`);
@@ -227,7 +227,7 @@ export const blackjack = defineGame<BlackjackState, BlackjackMove, Config>({
     return deal(state, shuffledDeck(seed, 1));
   },
 
-  parseMove(input) {
+  parseMove(input): Result<BlackjackMove> {
     const action = (input as { action?: unknown } | null)?.action;
     if (action !== 'hit' && action !== 'stand') return err('Move must be { "action": "hit" } or { "action": "stand" }');
     return ok({ action });
