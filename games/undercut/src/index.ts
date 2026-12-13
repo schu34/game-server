@@ -16,7 +16,15 @@
  * the fewest is eliminated. Ties go to whoever won a round most recently.
  */
 import { produce } from 'immer';
-import { defineSimultaneousGame, err, ok, type Outcome, type PlayerId, type SimultaneousState } from '@gs/sdk';
+import {
+  defineSimultaneousGame,
+  err,
+  ok,
+  type Outcome,
+  type PlayerId,
+  type Result,
+  type SimultaneousState,
+} from '@gs/sdk';
 
 export const DECK: readonly number[] = [1, 2, 3, 4, 5, 6, 7, 8];
 export const ROUNDS_PER_CYCLE = 6;
@@ -76,7 +84,7 @@ export const cycleOf = (round: number) => Math.ceil(round / ROUNDS_PER_CYCLE);
 const totalRounds = (game: UndercutGame) => game.cycles * ROUNDS_PER_CYCLE;
 const playing = (game: UndercutGame) => Object.keys(game.seats).filter((p) => game.seats[p]!.status === 'playing');
 
-function parseConfig(input: unknown) {
+function parseConfig(input: unknown): Result<Config> {
   const { cycles = 3, decisionTimeMs = null } = (input ?? {}) as { cycles?: unknown; decisionTimeMs?: unknown };
   if (!Number.isInteger(cycles) || (cycles as number) < 1 || (cycles as number) > MAX_CYCLES) {
     return err(`cycles must be an integer from 1 to ${MAX_CYCLES}`);
@@ -84,7 +92,7 @@ function parseConfig(input: unknown) {
   if (decisionTimeMs !== null && (!Number.isInteger(decisionTimeMs) || (decisionTimeMs as number) < 1)) {
     return err('decisionTimeMs must be a positive integer or null');
   }
-  return ok<Config>({ cycles: cycles as number, decisionTimeMs: decisionTimeMs as number | null });
+  return ok({ cycles: cycles as number, decisionTimeMs: decisionTimeMs as number | null });
 }
 
 /** The lowest card played by exactly one player wins; matched cards cancel out. */
@@ -224,7 +232,7 @@ export const undercut = defineSimultaneousGame<UndercutGame, Decision, Config>({
       if (a === b) return err('Pick two different cards');
       const missing = [a, b].filter((c) => !seat.hand.includes(c));
       if (missing.length) return err(`Not in your hand: ${missing.join(', ')}`);
-      return ok<Decision>({ pick: [Math.min(a, b), Math.max(a, b)] });
+      return ok({ pick: [Math.min(a, b), Math.max(a, b)] });
     }
 
     const card = (input as { play?: unknown } | null)?.play;
@@ -232,7 +240,7 @@ export const undercut = defineSimultaneousGame<UndercutGame, Decision, Config>({
     if (!Number.isInteger(card) || !pair.includes(card as number)) {
       return err(`Play one of your revealed cards: { "play": ${pair[0]} } or { "play": ${pair[1]} }`);
     }
-    return ok<Decision>({ play: card as number });
+    return ok({ play: card as number });
   },
 
   resolve: (game, decisions) => (game.step === 'pick' ? resolvePick(game, decisions) : resolvePlay(game, decisions)),
