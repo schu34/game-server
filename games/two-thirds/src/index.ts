@@ -7,7 +7,15 @@
  * until the round resolves. Most points after the last round wins.
  */
 import { produce } from 'immer';
-import { defineSimultaneousGame, err, ok, type Outcome, type PlayerId, type SimultaneousState } from '@gs/sdk';
+import {
+  defineSimultaneousGame,
+  err,
+  ok,
+  type Outcome,
+  type PlayerId,
+  type Result,
+  type SimultaneousState,
+} from '@gs/sdk';
 
 export type Config = {
   rounds: number;
@@ -35,7 +43,7 @@ export type TwoThirdsState = SimultaneousState<TwoThirdsGame, number>;
 
 export const MAX_ROUNDS = 20;
 
-function parseConfig(input: unknown) {
+function parseConfig(input: unknown): Result<Config> {
   const { rounds = 3, roundTimeMs = null } = (input ?? {}) as { rounds?: unknown; roundTimeMs?: unknown };
   if (!Number.isInteger(rounds) || (rounds as number) < 1 || (rounds as number) > MAX_ROUNDS) {
     return err(`rounds must be an integer from 1 to ${MAX_ROUNDS}`);
@@ -43,7 +51,7 @@ function parseConfig(input: unknown) {
   if (roundTimeMs !== null && (!Number.isInteger(roundTimeMs) || (roundTimeMs as number) < 1)) {
     return err('roundTimeMs must be a positive integer or null');
   }
-  return ok<Config>({ rounds: rounds as number, roundTimeMs: roundTimeMs as number | null });
+  return ok({ rounds: rounds as number, roundTimeMs: roundTimeMs as number | null });
 }
 
 export function scoreRound(guesses: { [player: PlayerId]: number }, missing: PlayerId[]): RoundResult {
@@ -80,7 +88,7 @@ export const twoThirds = defineSimultaneousGame<TwoThirdsGame, number, Config>({
     history: [],
   }),
 
-  parseDecision(input) {
+  parseDecision(input): Result<number> {
     const guess = (input as { guess?: unknown } | null)?.guess;
     return Number.isInteger(guess) && (guess as number) >= 0 && (guess as number) <= 100
       ? ok(guess as number)
