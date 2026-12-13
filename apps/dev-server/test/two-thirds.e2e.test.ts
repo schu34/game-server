@@ -31,7 +31,12 @@ async function spectate(gameId: string) {
   const waiters: { predicate: (g: GameView) => boolean; resolve: (g: GameView) => void }[] = [];
   const sub = await new GameClient(base).subscribe(gameId, (game) => {
     seen.push(game);
-    for (const w of [...waiters]) if (w.predicate(game)) (waiters.splice(waiters.indexOf(w), 1), w.resolve(game));
+    for (const w of [...waiters]) {
+      if (w.predicate(game)) {
+        waiters.splice(waiters.indexOf(w), 1);
+        w.resolve(game);
+      }
+    }
   });
   return {
     seen,

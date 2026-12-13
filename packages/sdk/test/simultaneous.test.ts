@@ -103,7 +103,7 @@ describe('defineSimultaneousGame', () => {
 
   it('view hides other players’ pending decisions', () => {
     const game = sumGame();
-    let state = unwrap(decide(game, start(game), 'a', 42));
+    const state = unwrap(decide(game, start(game), 'a', 42));
     const asA = game.view!(state, 'a') as SimultaneousView<number>;
     const asB = game.view!(state, 'b') as SimultaneousView<number>;
     const asSpectator = game.view!(state, null) as SimultaneousView<number>;

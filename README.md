@@ -10,6 +10,7 @@ card wins).
 pnpm install
 pnpm test           # unit + HTTP + e2e tests
 pnpm run typecheck
+pnpm run lint       # ESLint
 pnpm run dev        # server on :3000 (PORT to override)
 pnpm run demo       # two bots play tic-tac-toe against the running server
 pnpm run demo:undercut  # five bots play Undercut against it

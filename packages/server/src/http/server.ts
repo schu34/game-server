@@ -328,6 +328,7 @@ async function bodyForLog(c: Context): Promise<string | undefined> {
   if (!text) return undefined;
   const cut = text.length > MAX_LOGGED_BODY ? `${text.slice(0, MAX_LOGGED_BODY)}… (${text.length} chars)` : text;
   return cut.replace(
+    // eslint-disable-next-line no-control-regex -- matching control characters is the point: they are escaped for the log
     /[\u0000-\u001f\u007f-\u009f]/g,
     (ch: string) => `\\u${ch.charCodeAt(0).toString(16).padStart(4, '0')}`,
   );
