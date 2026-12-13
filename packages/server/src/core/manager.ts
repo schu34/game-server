@@ -228,18 +228,23 @@ export class GameManager {
       const result = definition.applyMove(state, parsed.value, player.id, { now: this.#now().getTime() });
       if (!result.ok) throw new GameError(ErrorCode.INVALID_MOVE, result.error);
 
-      await this.#transition(tx, definition, record, result.value, { kind: 'move', player: player.id, move: moveJson });
+      const entry = { kind: 'move', player: player.id, move: moveJson } as const;
+      await this.#transition(tx, definition, record, result.value, entry, parsed.value);
       return this.#toView(definition, record, player.id);
     });
   }
 
-  /** Apply a new game state: validate, log, update outcome, persist, notify. */
+  /**
+   * Apply a new game state: validate, log, update outcome, persist, notify. `parsedMove` is what the
+   * game's `parseMove` returned; it's what gets logged, never the raw request body.
+   */
   async #transition(
     tx: Transaction,
     definition: AnyGameDefinition,
     record: StartedRecord,
     next: unknown,
     entry: Pick<MoveRecord, 'kind' | 'player' | 'move'>,
+    parsedMove?: unknown,
   ): Promise<void> {
     assertJson(next, `$state(${record.type}.${entry.kind === 'move' ? 'applyMove' : 'onDeadline'})`);
     record.state = next;
@@ -249,13 +254,15 @@ export class GameManager {
     if (record.outcome) record.status = 'finished';
     await tx.commit(record, { bumpVersion: false });
 
-    // Who moved and the new version, never the move itself: in hidden-information games it's a secret.
-    if (entry.kind === 'move') this.#counters.moves += 1;
-    else this.#counters.deadlines += 1;
-    this.#log.debug(
-      { gameId: record.id, player: entry.player, version: record.version },
-      entry.kind === 'move' ? 'move' : 'deadline fired',
-    );
+    // At debug only, so a hidden move isn't in the default logs while the game is still on.
+    const fields = { gameId: record.id, player: entry.player, version: record.version };
+    if (entry.kind === 'move') {
+      this.#counters.moves += 1;
+      this.#log.debug({ ...fields, move: parsedMove }, 'move');
+    } else {
+      this.#counters.deadlines += 1;
+      this.#log.debug(fields, 'deadline fired');
+    }
     if (record.status === 'finished') this.#logFinished(record);
   }
 

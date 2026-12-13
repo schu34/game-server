@@ -123,8 +123,10 @@ tests run with `silent`). Pass your own `logger` in `GameServerOptions` to chang
 | `debug` | every request, games created, players joining, moves, deadlines, streams opening and closing     |
 
 Requests carry the route pattern, game id, status, duration and a request id, which is also returned in
-the `x-request-id` header. Keys, the `Authorization` header and move contents are never logged: a move can
-be a secret.
+the `x-request-id` header. Keys, the `Authorization` header and request bodies are never logged. Each move
+is logged at `debug`, as the game's `parseMove` returned it, so a client can't put anything else in the log.
+It's off by default because in a hidden-information game a move is a secret until it's revealed; anyone who
+can read the logs can read the store anyway.
 
 Every 10 s (`statsIntervalMs`) the server logs a `stats` line: requests per second by status class,
 open streams, games started, finished and in progress, moves, event-loop utilization and delay, and memory.

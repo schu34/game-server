@@ -10,9 +10,11 @@ export type { Logger };
  * - error: unexpected failures (500s, deadline handlers that throw), with stacks.
  * - warn:  things that went wrong but were handled (a push to a live stream failing).
  * - info:  games starting and finishing, requests rejected with a 4xx, periodic stats.
- * - debug: every request, game created, player joined, each move and deadline, streams opening and closing.
+ * - debug: every request, game created, player joined, each move (as the game parsed it) and deadline,
+ *          streams opening and closing.
  *
- * Never logged: player keys, the Authorization header, and move contents (a move can be a secret).
+ * Never logged: player keys, the Authorization header, and request bodies. Moves are logged only at debug,
+ * after the game has parsed them, because a move in a hidden-information game is a secret until it's revealed.
  */
 export function defaultLogger(): Logger {
   return pino({ level: process.env.LOG_LEVEL ?? 'info' });

@@ -195,7 +195,7 @@ describe('SSE', () => {
 });
 
 describe('logging', () => {
-  it('logs each request with its route pattern, game, status and error code, but never keys or moves', async () => {
+  it('logs each request with its route pattern, game, status and error code, but never keys or bodies', async () => {
     const { id, ann, ben } = await newCounterGame();
     await call('POST', `/games/${id}/start`, { key: ann.key });
     entries.length = 0;
@@ -203,7 +203,7 @@ describe('logging', () => {
     const ok = await fetch(`${base}/games/${id}/moves`, {
       method: 'POST',
       headers: { authorization: `Bearer ${ann.key}`, 'content-type': 'application/json' },
-      body: JSON.stringify({ move: { add: 3 } }),
+      body: JSON.stringify({ move: { add: 3, note: 'not part of the move' } }),
     });
     await ok.json();
     await call('POST', `/games/${id}/moves`, { body: { move: { add: 1 } }, key: ann.key }); // Ben's turn: 403
@@ -217,10 +217,17 @@ describe('logging', () => {
       ],
     );
     assert.equal(requests[0]!.requestId, ok.headers.get('x-request-id'));
-    assert.ok(entries.some((e) => e.msg === 'move' && e.gameId === id && e.player === 'p1'));
+    // The move is logged at debug as the game parsed it: the extra field in the body is dropped.
+    const moves = entries.filter((e) => e.msg === 'move');
+    assert.deepEqual(
+      moves.map((e) => [e.level, e.gameId, e.player, e.move]),
+      [[LEVEL.debug, id, 'p1', { add: 3 }]],
+    );
 
     const text = JSON.stringify(entries);
-    for (const secret of [ann.key, ben.key, '"add"']) assert.ok(!text.includes(secret), `logged ${secret}`);
+    for (const secret of [ann.key, ben.key, 'not part of the move'])
+      assert.ok(!text.includes(secret), `logged ${secret}`);
+    assert.ok(!JSON.stringify(requests).includes('"add"'), 'logged a request body');
   });
 
   it('logs games starting and finishing at info', async () => {
