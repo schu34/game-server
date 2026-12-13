@@ -15,11 +15,13 @@ specific game.
 ```
 pnpm run typecheck      # tsc, no emit
 pnpm test               # every unit, HTTP and e2e test
+pnpm run lint           # ESLint
 pnpm run format:check   # Prettier; `pnpm run format` fixes it
+pnpm run build          # any package with a build script (none yet)
 ```
 
-All three must pass. Don't skip or weaken a failing test to get there; fix the cause, or say plainly that
-you couldn't.
+All of these must pass, and CI (`.github/workflows/ci.yml`) runs them on every PR. Don't skip or
+weaken a failing test to get there; fix the cause, or say plainly that you couldn't.
 
 ## Rules that apply everywhere
 
