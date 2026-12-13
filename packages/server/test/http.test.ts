@@ -4,10 +4,12 @@ import { after, before, describe, it } from 'node:test';
 import { ErrorCode, type GameView } from '@gs/sdk';
 import { createGameServer, GameRegistry } from '../src/index.ts';
 import { counterGame, secretPickGame, type SecretPickState } from './fixtures/games.ts';
+import { LEVEL, captureLogger } from './fixtures/logger.ts';
 
+const { logger, entries } = captureLogger();
 const { server } = createGameServer({
   registry: new GameRegistry().register(counterGame).register(secretPickGame),
-  onError: () => {},
+  logger,
 });
 let base = '';
 
@@ -189,5 +191,125 @@ describe('SSE', () => {
     assert.equal(resolved.data.status, 'finished');
     assert.deepEqual((resolved.data.state as SecretPickState).history, [{ p1: 8, p2: 3 }]);
     stream.close();
+  });
+});
+
+describe('logging', () => {
+  it('logs each request with its route pattern, game, status and error code, but never keys or bodies', async () => {
+    const { id, ann, ben } = await newCounterGame();
+    await call('POST', `/games/${id}/start`, { key: ann.key });
+    entries.length = 0;
+
+    const ok = await fetch(`${base}/games/${id}/moves`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${ann.key}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ move: { add: 3, note: 'not part of the move' } }),
+    });
+    await ok.json();
+    await call('POST', `/games/${id}/moves`, { body: { move: { add: 1 } }, key: ann.key }); // Ben's turn: 403
+
+    const requests = entries.filter((e) => e.msg === 'request' || e.msg === 'request rejected');
+    assert.deepEqual(
+      requests.map((e) => [e.level, e.method, e.route, e.gameId, e.status, e.code]),
+      [
+        [LEVEL.debug, 'POST', '/games/:id/moves', id, 200, undefined],
+        [LEVEL.info, 'POST', '/games/:id/moves', id, 403, 'NOT_YOUR_TURN'],
+      ],
+    );
+    assert.equal(requests[0]!.requestId, ok.headers.get('x-request-id'));
+    // The move is logged at debug as the game parsed it: the extra field in the body is dropped.
+    const moves = entries.filter((e) => e.msg === 'move');
+    assert.deepEqual(
+      moves.map((e) => [e.level, e.gameId, e.player, e.move]),
+      [[LEVEL.debug, id, 'p1', { add: 3 }]],
+    );
+
+    const text = JSON.stringify(entries);
+    for (const secret of [ann.key, ben.key, 'not part of the move'])
+      assert.ok(!text.includes(secret), `logged ${secret}`);
+    assert.ok(!JSON.stringify(requests).includes('"add"'), 'logged a request body');
+    assert.ok(!entries.some((e) => e.msg === 'request body'), 'logged a body below trace');
+  });
+
+  it('logs request bodies at trace (verbose mode): cut short, control characters escaped, never a key', async () => {
+    const verbose = captureLogger('trace');
+    const { server: traced } = createGameServer({
+      registry: new GameRegistry().register(counterGame),
+      logger: verbose.logger,
+    });
+    await new Promise<void>((resolve) => traced.listen(0, resolve));
+    const url = `http://localhost:${(traced.address() as AddressInfo).port}`;
+    const post = (path: string, body: string) =>
+      fetch(url + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body }).then((r) =>
+        r.json(),
+      );
+    try {
+      const game = (await post('/games', '{"type":"counter"}')) as { id: string };
+      const joined = (await post(`/games/${game.id}/players`, '{"name":"ann"}')) as { key: string };
+      await post(`/games/${game.id}/players`, '{"name":\u001b[31m'); // invalid JSON with an escape code: 400
+      await post(`/games/${game.id}/players`, JSON.stringify({ name: 'x'.repeat(2000) })); // too long: 400
+      await post(`/games/${game.id}/players`, 'y'.repeat(70 * 1024)); // over the size limit: never read
+      await fetch(`${url}/games/${game.id}`); // a GET has no body
+
+      const bodies = verbose.entries.filter((e) => e.msg === 'request body');
+      assert.deepEqual(
+        bodies.map((e) => [e.level, e.body]),
+        [
+          [LEVEL.trace, '{"type":"counter"}'],
+          [LEVEL.trace, '{"name":"ann"}'],
+          [LEVEL.trace, '{"name":\\u001b[31m'],
+          [LEVEL.trace, `{"name":"${'x'.repeat(1024 - 9)}… (2011 chars)`],
+        ],
+      );
+      const requests = verbose.entries.filter((e) => e.msg === 'request' || e.msg === 'request rejected');
+      assert.deepEqual(
+        bodies.map((e) => e.requestId),
+        requests
+          .filter((e) => e.method === 'POST')
+          .slice(0, 4) // the fifth POST was over the size limit, so its body was never read
+          .map((e) => e.requestId),
+      );
+      assert.ok(!JSON.stringify(verbose.entries).includes(joined.key), 'logged a key');
+    } finally {
+      traced.closeAllConnections();
+      traced.close();
+    }
+  });
+
+  it('logs games starting and finishing at info', async () => {
+    const { id, ann, ben } = await newCounterGame();
+    entries.length = 0;
+    await call('POST', `/games/${id}/start`, { key: ann.key });
+    for (let i = 0; i < 20; i++) {
+      const { body } = await call('POST', `/games/${id}/moves`, {
+        body: { move: { add: 3 } },
+        key: i % 2 ? ben.key : ann.key,
+      });
+      if (body.status === 'finished') break;
+    }
+    const lifecycle = entries.filter((e) => e.level === LEVEL.info && e.gameId === id).map((e) => e.msg);
+    assert.deepEqual(lifecycle, ['game started', 'game finished']);
+    const finished = entries.find((e) => e.msg === 'game finished')!;
+    assert.equal(finished.type, 'counter');
+    assert.ok('outcome' in finished && 'moves' in finished && 'durationMs' in finished);
+  });
+
+  it('logs streams opening and closing, with who is watching', async () => {
+    const { id } = await newCounterGame();
+    entries.length = 0;
+    const stream = await openStream(`/games/${id}/events`);
+    await stream.next();
+    stream.close();
+    for (let i = 0; i < 50 && !entries.some((e) => e.msg === 'stream closed'); i++)
+      await new Promise((r) => setTimeout(r, 10));
+    const streamLogs = entries.filter((e) => e.msg.startsWith('stream'));
+    assert.deepEqual(
+      streamLogs.map((e) => [e.msg, e.gameId, e.viewer]),
+      [
+        ['stream opened', id, 'spectator'],
+        ['stream closed', id, 'spectator'],
+      ],
+    );
+    assert.equal(streamLogs[1]!.sent, 1);
   });
 });
