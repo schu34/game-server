@@ -221,7 +221,7 @@ export const undercut = defineSimultaneousGame<UndercutGame, Decision, Config>({
 
   deciders: (game) => (game.finished ? [] : playing(game)),
 
-  parseDecision(input, game, player) {
+  parseDecision(input, game, player): Result<Decision> {
     const seat = game.seats[player]!;
     if (game.step === 'pick') {
       const pick = (input as { pick?: unknown } | null)?.pick;

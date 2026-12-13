@@ -88,7 +88,7 @@ export const twoThirds = defineSimultaneousGame<TwoThirdsGame, number, Config>({
     history: [],
   }),
 
-  parseDecision(input) {
+  parseDecision(input): Result<number> {
     const guess = (input as { guess?: unknown } | null)?.guess;
     return Number.isInteger(guess) && (guess as number) >= 0 && (guess as number) <= 100
       ? ok(guess as number)

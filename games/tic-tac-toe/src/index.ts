@@ -1,5 +1,5 @@
 import { produce } from 'immer';
-import { defineGame, err, noConfig, ok, type Outcome, type PlayerId } from '@gs/sdk';
+import { defineGame, err, noConfig, ok, type Outcome, type PlayerId, type Result } from '@gs/sdk';
 
 export type Mark = 'X' | 'O';
 export type Cell = Mark | null;
@@ -47,7 +47,7 @@ export const ticTacToe = defineGame<TicTacToeState, TicTacToeMove>({
     return { board: Array<Cell>(9).fill(null), marks: { [x]: 'X', [o]: 'O' }, turn: x };
   },
 
-  parseMove(input, state) {
+  parseMove(input, state): Result<TicTacToeMove> {
     const cell = (input as { cell?: unknown } | null)?.cell;
     if (!Number.isInteger(cell) || (cell as number) < 0 || (cell as number) > 8)
       return err('Move must be { "cell": 0-8 }');

@@ -95,11 +95,12 @@ weaken a failing test to get there; fix the cause, or say plainly that you could
      pinned like any other dependency. Flat state can keep using spreads.
 4. **Validate in `parseMove` / `parseDecision`,** both shape and legality in the current state (for
    example, that the cell is empty). They return `err(message)` and never throw. `applyMove` then
-   receives a typed move.
+   receives a typed move. Annotate the return type of every parse function, `parseConfig` included,
+   even when it's written inline (`parseMove(input, state): Result<Move>`). Without it, a mistyped
+   field is reported on the function's first line or where it's passed to `defineGame`, not at the
+   `return`.
 5. **Declare config honestly.** Implement `parseConfig` with sensible defaults when `input` is
-   `undefined`, or use `noConfig`. If you write it as a standalone function, annotate its return type
-   (`function parseConfig(input: unknown): Result<Config>`), so a mistyped field is reported at the
-   `return` and not where the function is passed to `defineGame`.
+   `undefined`, or use `noConfig`.
 6. **Hidden information needs `view`.** If any player shouldn't see part of the state (hands, secret
    picks, pending decisions), implement `view(state, viewer)` and test it for another player _and_
    for a spectator (`viewer === null`). The default view exposes everything. `activePlayers` is
