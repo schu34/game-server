@@ -133,7 +133,7 @@ export class Spectator<TState extends Json = Json> {
     let closed = false;
     let lastVersion = -1;
     let controller = new AbortController();
-    let wake: () => void = () => { };
+    let wake: () => void = () => {};
 
     const deliver = (game: GameView<TState>) => {
       if (closed || game.version <= lastVersion) return;
@@ -147,7 +147,7 @@ export class Spectator<TState extends Json = Json> {
 
     let stream = await connect(); // the first connection's errors go to the caller
     const done = (async () => {
-      for (; ;) {
+      for (;;) {
         try {
           await readEvents(stream, (event) => {
             if (event.event === 'state') deliver(JSON.parse(event.data) as GameView<TState>);
@@ -160,7 +160,7 @@ export class Spectator<TState extends Json = Json> {
         }
 
         // Reconnect until it works, the error is permanent, or we're closed.
-        for (; ;) {
+        for (;;) {
           await new Promise<void>((resolve) => {
             const timer = setTimeout(resolve, retryMs);
             wake = () => (clearTimeout(timer), resolve()); // so close() doesn't wait out the delay
@@ -265,7 +265,7 @@ async function readEvents(body: ReadableStream<Uint8Array>, onEvent: (event: Sse
   const decoder = new TextDecoder();
   let buffer = '';
   try {
-    for (; ;) {
+    for (;;) {
       const { value, done } = await reader.read();
       if (done) return;
       buffer += decoder.decode(value, { stream: true }).replace(/\r\n?/g, '\n');
