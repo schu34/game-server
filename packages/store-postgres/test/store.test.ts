@@ -82,17 +82,6 @@ function testPostgresStore(connectionString: string): void {
       assert.ok(runs > 30, 'some updates should have collided, or this test proves nothing');
     });
 
-    it('keeps the version and status columns in step with the record', async () => {
-      const record = newRecord();
-      await store.create(record);
-      await store.update(record.id, (game) => ({
-        next: { ...game, version: 5, status: 'finished', state: null },
-        result: null,
-      }));
-      const { rows } = await admin.query(`select version, status from ${schema}.games where id = $1`, [record.id]);
-      assert.deepEqual(rows, [{ version: 5, status: 'finished' }]);
-    });
-
     it('stores any string a client can send', async () => {
       const name = 'nul \u0000, lone surrogate \ud800, emoji 🎲, quote \' " \\';
       const record = { ...newRecord(), players: [{ id: 'p1', name, keyHash: 'hash' }] };

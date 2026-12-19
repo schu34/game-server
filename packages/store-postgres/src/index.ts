@@ -17,7 +17,7 @@ export type PostgresStoreOptions = {
 };
 
 /**
- * `record` is the whole game. `version` and `status` are copies of its fields, for queries to use.
+ * `record` is the whole game. `version` is a copy of its version, for updates to compare.
  *
  * It's `json`, not `jsonb`, because `jsonb` rejects strings that contain \u0000, which clients can send.
  *
@@ -29,7 +29,6 @@ const CREATE_TABLE = `
   create table if not exists games (
     id      text    primary key,
     version integer not null,
-    status  text    not null,
     record  json    not null
   );
 `;
@@ -74,8 +73,8 @@ export class PostgresStore implements GameStore {
 
   async create(record: GameRecord): Promise<void> {
     const { rowCount } = await this.#pool.query(
-      'insert into games (id, version, status, record) values ($1, $2, $3, $4) on conflict (id) do nothing',
-      [record.id, record.version, record.status, JSON.stringify(record)],
+      'insert into games (id, version, record) values ($1, $2, $3) on conflict (id) do nothing',
+      [record.id, record.version, JSON.stringify(record)],
     );
     if (rowCount === 0) throw new Error(`Game ${record.id} already exists`);
   }
@@ -91,8 +90,8 @@ export class PostgresStore implements GameStore {
 
       assertValidUpdate(id, version, next);
       const { rowCount } = await this.#pool.query(
-        'update games set version = $3, status = $4, record = $5 where id = $1 and version = $2',
-        [id, version, next.version, next.status, JSON.stringify(next)],
+        'update games set version = $3, record = $4 where id = $1 and version = $2',
+        [id, version, next.version, JSON.stringify(next)],
       );
       if (rowCount === 1) return result;
     }
