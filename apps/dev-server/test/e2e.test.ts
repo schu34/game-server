@@ -83,6 +83,31 @@ describe('tic-tac-toe end to end over HTTP + SSE', () => {
     assert.ok(seen.every((v) => v.you === null));
   });
 
+  it('a player who runs out of time loses, and both players are told', async () => {
+    const games = new GameServer(base);
+    const game = await games.create('tic-tac-toe', { turnTimeMs: 200 });
+    const x = await join(games, game.id, 'Xavier');
+    const o = await join(games, game.id, 'Olive');
+    const seen: GameView<TicTacToeState>[][] = [[], []];
+    const subs = await Promise.all([x, o].map((player, i) => player.subscribe((view) => seen[i]!.push(view))));
+    try {
+      const { deadline } = await x.move({ cell: 4 });
+      assert.ok(deadline !== null && deadline > Date.now());
+
+      const isOver = () => seen.every((views) => views.at(-1)?.status === 'finished');
+      const giveUpAt = Date.now() + 5_000;
+      while (!isOver() && Date.now() < giveUpAt) await new Promise((r) => setTimeout(r, 10));
+      for (const view of seen.map((views) => views.at(-1)!)) {
+        assert.ok(view.status === 'finished');
+        assert.deepEqual(view.outcome, { winners: ['p1'] });
+        assert.equal(view.state.timedOut, 'p2');
+      }
+    } finally {
+      for (const sub of subs) sub.close();
+    }
+    await rejectsWith(o.move({ cell: 0 }), 409);
+  });
+
   it("a player's stream carries their own view and survives dropped connections", async () => {
     const games = new GameServer(base);
     const game = await games.create('tic-tac-toe');

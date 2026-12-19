@@ -3,7 +3,8 @@ import { describe, it } from 'node:test';
 import type { Result } from '@gs/sdk';
 import { ticTacToe, type TicTacToeState } from '../src/index.ts';
 
-const setup = () => ticTacToe.setup({ players: ['p1', 'p2'], config: null, seed: 'x', now: 0 });
+const setup = (turnTimeMs: number | null = null, now = 0) =>
+  ticTacToe.setup({ players: ['p1', 'p2'], config: { turnTimeMs }, seed: 'x', now });
 const ctx = { now: 0 };
 
 function unwrap<T>(result: Result<T>): T {
@@ -48,9 +49,30 @@ describe('tic-tac-toe rules', () => {
     assert.deepEqual(taken, { ok: false, error: 'Cell 4 is already taken' });
   });
 
-  it('takes no config', () => {
-    assert.equal(ticTacToe.parseConfig(undefined).ok, true);
-    assert.equal(ticTacToe.parseConfig({ size: 4 }).ok, false);
+  it('has no turn limit unless configured', () => {
+    assert.deepEqual(ticTacToe.parseConfig(undefined), { ok: true, value: { turnTimeMs: null } });
+    assert.deepEqual(ticTacToe.parseConfig({ turnTimeMs: 10_000 }), { ok: true, value: { turnTimeMs: 10_000 } });
+    for (const turnTimeMs of [0, -1, 1.5, '10', 1e300]) {
+      assert.equal(ticTacToe.parseConfig({ turnTimeMs }).ok, false, `accepted ${turnTimeMs}`);
+    }
+    assert.equal(ticTacToe.deadline!(play([0, 1])), null);
+  });
+
+  it('gives each turn the full time limit', () => {
+    const state = setup(10_000, 5_000);
+    assert.equal(ticTacToe.deadline!(state), 15_000);
+    const next = unwrap(ticTacToe.applyMove(state, { cell: 4 }, 'p1', { now: 12_000 }));
+    assert.equal(ticTacToe.deadline!(next), 22_000);
+  });
+
+  it('a player who runs out of time loses', () => {
+    const state = unwrap(ticTacToe.applyMove(setup(10_000), { cell: 4 }, 'p1', ctx));
+    const expired = ticTacToe.onDeadline!(state, { now: 10_000 });
+    assert.deepEqual(ticTacToe.outcome(expired), { winners: ['p1'] });
+    assert.deepEqual(ticTacToe.activePlayers(expired), []);
+    assert.equal(expired.timedOut, 'p2');
+    assert.equal(ticTacToe.deadline!(expired), null);
+    assert.equal(state.timedOut, null); // the previous state is left alone
   });
 
   it('detects a row win', () => {

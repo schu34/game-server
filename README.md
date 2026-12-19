@@ -2,9 +2,9 @@
 
 A generic, multi-game, turn-based game server for Node.js (TypeScript, run natively by Node ≥ 24 — no build step).
 It supports games with a turn order and games where everyone decides at once. Four proof-of-concept games
-ship with it: tic-tac-toe (turns), two-thirds of the average (2–20 players decide simultaneously, with an
-optional round timer), Undercut (3–10 players reveal two cards, then secretly play one; the lowest unique
-card wins) and blackjack (1–6 players against a dealer, with private hands).
+ship with it: tic-tac-toe (turns, with an optional time limit), two-thirds of the average (2–20 players decide
+simultaneously, with an optional round timer), Undercut (3–10 players reveal two cards, then secretly play one;
+the lowest unique card wins) and blackjack (1–6 players against a dealer, with private hands).
 
 ```
 pnpm install
