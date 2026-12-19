@@ -61,7 +61,7 @@ export class GameManager {
     // The store is only captured by these closures, never kept on the manager, so every read and
     // write of a game goes through its lock: `#locks.read` to look, `#withLock` to change it.
     this.#locks = new GameLocks<Loaded, GameRecord, CommitOptions>({
-      ids: async () => (await store.list()).map((record) => record.id),
+      ids: () => store.ids(),
       load: async (gameId) => {
         const record = await store.get(gameId);
         if (!record) throw new GameError(ErrorCode.NOT_FOUND, 'Game not found');
