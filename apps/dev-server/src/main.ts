@@ -13,7 +13,7 @@ const logger = process.stdout.isTTY ? pino({ level }, pretty({ translateTime: 'H
 const { type: storeType, store, close: closeStore } = createStore(process.env, logger);
 const { server, manager } = buildServer({ logger, store });
 
-// Connects to the database, which may hold games from before a restart, with deadlines that passed meanwhile.
+// Connects to the database, which may hold deadlines from before a restart, or set by another server during a deploy.
 await manager.init();
 
 server.listen(port, () => {

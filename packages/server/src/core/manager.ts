@@ -7,7 +7,7 @@ import { assertJson } from './json.ts';
 import { defaultLogger, type Logger } from '../log.ts';
 import type { GameRecord, LobbyRecord, MoveRecord, PlayerRecord, StartedRecord } from './record.ts';
 import type { AnyGameDefinition, GameRegistry } from './registry.ts';
-import { MemoryStore, type GameStore, type GameUpdate } from './store.ts';
+import { MemoryStore, type GameDeadline, type GameStore, type GameUpdate } from './store.ts';
 
 export type GameManagerOptions = {
   registry: GameRegistry;
@@ -16,6 +16,8 @@ export type GameManagerOptions = {
   now?: () => Date;
   /** Where game events and background errors (deadline timers) go. Default: JSON on stdout at LOG_LEVEL. */
   logger?: Logger;
+  /** How often to look in the store for deadlines, once `init` has been called. Default 5 s. */
+  deadlineCheckMs?: number;
 };
 
 /** Running totals since the manager was created, for monitoring. */
@@ -28,12 +30,17 @@ export type MoveOptions = {
 
 type Loaded = { record: GameRecord; definition: AnyGameDefinition };
 
+/** A deadline that couldn't be applied: how many times in a row, and when to try again. */
+type DeadlineFailure = { count: number; retryAt: number };
+
 /** A deadline timer, and the version of the record it was armed from. */
 type ArmedTimer = { version: number; timeout: NodeJS.Timeout };
 
 const MAX_NAME_LENGTH = 40;
 /** setTimeout's ceiling (~24.8 days). Longer deadlines are re-checked when this fires. */
 const MAX_TIMER_MS = 2 ** 31 - 1;
+/** The longest wait before retrying a deadline that keeps failing. */
+const MAX_RETRY_MS = 10 * 60_000;
 
 /**
  * Transport-agnostic game orchestration: lifecycle, auth, turn enforcement,
@@ -46,6 +53,10 @@ export class GameManager {
   readonly #store: GameStore;
   readonly #timers = new Map<string, ArmedTimer>();
   readonly #log: Logger;
+  readonly #deadlineCheckMs: number;
+  readonly #deadlineFailures = new Map<string, DeadlineFailure>();
+  #watcher: NodeJS.Timeout | undefined;
+  #closed = false;
   readonly #counters: GameCounters = { created: 0, started: 0, finished: 0, moves: 0, deadlines: 0 };
 
   constructor({
@@ -53,36 +64,40 @@ export class GameManager {
     store = new MemoryStore(),
     now = () => new Date(),
     logger = defaultLogger(),
+    deadlineCheckMs = 5_000,
   }: GameManagerOptions) {
     this.#registry = registry;
     this.#now = now;
     this.#log = logger;
     this.#events.setMaxListeners(0);
     this.#store = store;
+    this.#deadlineCheckMs = deadlineCheckMs;
   }
 
   /**
-   * Prepare the store, then re-arm deadline timers for every active game in it. Call once at startup,
-   * before anything else.
+   * Prepare the store, then look in it for deadlines, now and every `deadlineCheckMs` until `close()`. The
+   * saved deadlines are the source of truth; this finds the ones this process has no timer for: set before
+   * it started, or by another server. Call once at startup, before anything else. Resolves after the first look.
    */
   async init(): Promise<void> {
     await this.#store.init();
-    for (const gameId of await this.#store.ids()) {
-      try {
-        const { record, definition } = await this.#load(gameId);
-        this.#schedule(definition, record);
-      } catch (error) {
-        // Skip a game deleted since it was listed, or whose type is no longer registered: one stale
-        // record in a snapshot must not stop the server from starting.
-        const skippable =
-          error instanceof GameError && (error.code === ErrorCode.NOT_FOUND || error.code === ErrorCode.INTERNAL);
-        if (!skippable) throw error;
-      }
-    }
+    await this.#checkDeadlines();
+    const checkLater = () => {
+      if (this.#closed) return;
+      this.#watcher = setTimeout(() => {
+        this.#checkDeadlines()
+          .catch((err: unknown) => this.#log.error({ err }, 'checking deadlines failed'))
+          .finally(checkLater);
+      }, this.#deadlineCheckMs);
+      this.#watcher.unref();
+    };
+    checkLater();
   }
 
-  /** Cancel all pending deadline timers (e.g. on shutdown). */
+  /** Stop watching deadlines and cancel all timers (e.g. on shutdown). */
   close(): void {
+    this.#closed = true;
+    clearTimeout(this.#watcher);
     for (const { timeout } of this.#timers.values()) clearTimeout(timeout);
     this.#timers.clear();
   }
@@ -126,6 +141,7 @@ export class GameManager {
       seed: randomBytes(16).toString('hex'),
       players: [],
       outcome: null,
+      deadline: null,
       moves: [],
       createdAt: timestamp,
       updatedAt: timestamp,
@@ -179,6 +195,7 @@ export class GameManager {
       const player = this.#authenticate(record, key);
       if (record.status === 'lobby') throw new GameError(ErrorCode.CONFLICT, 'Game has not started');
       if (record.status === 'finished') throw new GameError(ErrorCode.CONFLICT, 'Game is finished');
+
       if (options.expectedVersion !== undefined && options.expectedVersion !== record.version) {
         throw new GameError(
           ErrorCode.CONFLICT,
@@ -257,62 +274,86 @@ export class GameManager {
     );
   }
 
-  /**
-   * (Re)arm the timer for a game's current deadline, if it has one. Concurrent changes can get here out of
-   * order, so a record older than the one the timer was armed from is ignored.
-   *
-   * No version is kept for a game without a timer, so a late, older record may arm one that is no longer
-   * needed. That's harmless: `#fireDeadline` checks the saved game before it acts.
-   */
-  #schedule(definition: AnyGameDefinition, record: GameRecord): void {
-    const armed = this.#timers.get(record.id);
-    if (armed) {
-      if (armed.version > record.version) return;
-      clearTimeout(armed.timeout);
-      this.#timers.delete(record.id);
-    }
-    if (record.status !== 'active' || !definition.deadline) return;
-    const at = definition.deadline(record.state);
-    if (at === null) return;
+  /** Arm timers for the saved deadlines that fall before the next check. */
+  async #checkDeadlines(): Promise<void> {
+    const now = this.#now().getTime();
+    // Look two checks ahead, so that a slow check doesn't make a deadline late.
+    const due = await this.#store.dueBy(now + 2 * this.#deadlineCheckMs);
 
-    const delay = Math.min(Math.max(0, at - this.#now().getTime()), MAX_TIMER_MS);
-    const timeout = setTimeout(() => {
-      this.#timers.delete(record.id);
-      this.#fireDeadline(record.id).catch((err: unknown) =>
-        this.#log.error({ err, gameId: record.id }, 'deadline handler failed'),
-      );
-    }, delay);
-    timeout.unref();
-    this.#timers.set(record.id, { version: record.version, timeout });
+    // Forget failures that were resolved elsewhere, such as by another server.
+    const ids = new Set(due.map(({ id }) => id));
+    for (const id of this.#deadlineFailures.keys()) if (!ids.has(id)) this.#deadlineFailures.delete(id);
+
+    for (const game of due) {
+      const failure = this.#deadlineFailures.get(game.id);
+      if (!failure || failure.retryAt <= now) this.#schedule(game);
+    }
   }
 
+  /**
+   * (Re)arm the timer for a game's saved deadline, if it has one. Concurrent changes can get here out of
+   * order, so a deadline older than the one the timer was armed from is ignored.
+   *
+   * No version is kept for a game without a timer, so a late, older deadline may arm one that is no longer
+   * needed. That's harmless: `#fireDeadline` checks the saved game before it acts.
+   */
+  #schedule({ id, version, deadline }: Omit<GameDeadline, 'deadline'> & { deadline: number | null }): void {
+    if (this.#closed) return;
+    const armed = this.#timers.get(id);
+    if (armed) {
+      if (armed.version > version) return;
+      clearTimeout(armed.timeout);
+      this.#timers.delete(id);
+    }
+    if (deadline === null) return;
+
+    const delay = Math.min(Math.max(0, deadline - this.#now().getTime()), MAX_TIMER_MS);
+    const timeout = setTimeout(() => {
+      this.#timers.delete(id);
+      this.#fireDeadline(id).catch((err: unknown) => {
+        // The deadline is still saved, so the next check will find it again. Wait longer after each failure.
+        const count = (this.#deadlineFailures.get(id)?.count ?? 0) + 1;
+        const wait = Math.min(this.#deadlineCheckMs * 2 ** count, MAX_RETRY_MS);
+        this.#deadlineFailures.set(id, { count, retryAt: this.#now().getTime() + wait });
+        this.#log.error({ err, gameId: id }, 'deadline handler failed');
+      });
+    }, delay);
+    timeout.unref();
+    this.#timers.set(id, { version, timeout });
+  }
+
+  /** Act on a game's deadline, unless it was already dealt with or has moved. Safe to call at any time. */
   async #fireDeadline(gameId: string): Promise<void> {
     const { record, result: fired } = await this.#update(gameId, (record, definition) => {
-      const unchanged = { next: null, result: false };
-      if (record.status !== 'active' || !definition.deadline || !definition.onDeadline) return unchanged;
-
-      // State may have changed since the timer was armed; only act if the deadline really has passed.
-      // If it hasn't, `#update` re-arms the timer for it.
-      const at = definition.deadline(record.state);
-      const now = this.#now().getTime();
-      if (at === null || at > now) return unchanged;
-
-      const next = definition.onDeadline(record.state, { now });
-      // Guard against a game bug that would otherwise re-fire this timer in a tight loop.
-      assertJson(next, `$state(${record.type}.onDeadline)`);
-      const nextAt = definition.outcome(next) ? null : definition.deadline(next);
-      if (nextAt !== null && nextAt <= at) {
-        throw new Error(
-          `${record.type}.onDeadline did not move the deadline forward (game ${gameId}); state left unchanged`,
-        );
-      }
-      const entry = { kind: 'deadline', player: null, move: null } as const;
-      return { next: this.#transition(definition, record, next, entry), result: true };
+      const next = record.status === 'active' ? this.#expire(definition, record) : null;
+      return { next, result: next !== null }; // if it isn't due yet, `#update` re-arms the timer for it
     });
-    if (!fired) return;
+    if (fired) this.#countDeadline(record);
+  }
 
+  /** The record after its deadline, or null if that hasn't passed. Runs inside updates: no side effects. */
+  #expire(definition: AnyGameDefinition, record: StartedRecord): StartedRecord | null {
+    const at = record.deadline;
+    const now = this.#now().getTime();
+    if (at === null || at > now) return null;
+    // The game had deadlines when this one was saved, but no longer does. Saving it again clears the deadline.
+    if (!definition.onDeadline) return { ...record };
+
+    const state = definition.onDeadline(record.state, { now });
+    const next = this.#transition(definition, record, state, { kind: 'deadline', player: null, move: null });
+    // Guard against a game bug that would otherwise re-fire this timer in a tight loop.
+    const nextAt = deadlineOf(definition, next);
+    if (nextAt !== null && nextAt <= at) {
+      throw new Error(
+        `${record.type}.onDeadline did not move the deadline forward (game ${record.id}); state left unchanged`,
+      );
+    }
+    return next;
+  }
+
+  #countDeadline(record: GameRecord): void {
     this.#counters.deadlines += 1;
-    this.#log.debug({ gameId, player: null, version: record.version }, 'deadline fired');
+    this.#log.debug({ gameId: record.id, player: null, version: record.version }, 'deadline fired');
     if (record.status === 'finished') this.#logFinished(record);
   }
 
@@ -363,7 +404,7 @@ export class GameManager {
       ...base,
       status: record.status,
       activePlayers: record.status === 'active' ? definition.activePlayers(state) : [],
-      deadline: record.status === 'active' && definition.deadline ? definition.deadline(state) : null,
+      deadline: record.deadline,
       state: definition.view ? definition.view(state, viewer) : state,
     };
   }
@@ -376,7 +417,7 @@ export class GameManager {
 
   /**
    * The only way to change a game. `compute` gets the saved record and returns the next one, or `null` to
-   * leave it as it is. The version and `updatedAt` are set here. Returns the record as it is afterwards.
+   * leave it as it is. The version, `deadline` and `updatedAt` are set here. Returns the record as it is afterwards.
    *
    * The store may run `compute` more than once, so it must have no side effects: no logging, counting,
    * timers or events. Do those after this resolves, when the change is saved and has happened exactly once.
@@ -390,10 +431,12 @@ export class GameManager {
       const version = record.version + 1;
       const { next, result } = compute(record, definition);
       if (!next) return { next, result: { record, definition, result, changed: false } };
-      const saved: GameRecord = { ...next, version, updatedAt: this.#now().toISOString() };
+      const deadline = deadlineOf(definition, next);
+      const saved: GameRecord = { ...next, version, deadline, updatedAt: this.#now().toISOString() };
       return { next: saved, result: { record: saved, definition, result, changed: true } };
     });
-    this.#schedule(updated.definition, updated.record);
+    this.#deadlineFailures.delete(gameId);
+    this.#schedule(updated.record);
     if (changed) this.#events.emit(`change:${gameId}`, updated.record.version);
     return updated;
   }
@@ -403,4 +446,8 @@ export class GameManager {
     if (!definition) throw new GameError(ErrorCode.INTERNAL, `Game type "${record.type}" is no longer registered`);
     return definition;
   }
+}
+
+function deadlineOf(definition: AnyGameDefinition, record: GameRecord): number | null {
+  return record.status === 'active' && definition.deadline ? definition.deadline(record.state) : null;
 }

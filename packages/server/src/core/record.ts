@@ -32,6 +32,11 @@ type GameRecordBase = {
   readonly seed: string;
   readonly players: readonly PlayerRecord[];
   readonly outcome: Outcome | null;
+  /**
+   * When the game next needs the server to act (epoch ms), or null. The manager sets it from the game's
+   * `deadline(state)` on every change. This saved value is what counts; timers only make the server prompt.
+   */
+  readonly deadline: number | null;
   /** Internal move log for replay/debugging. Never exposed via the API. */
   readonly moves: readonly MoveRecord[];
   readonly createdAt: string;

@@ -2,6 +2,7 @@ import { ErrorCode } from '@gs/sdk';
 import {
   assertValidUpdate,
   GameError,
+  type GameDeadline,
   type GameRecord,
   type GameStore,
   type GameUpdate,
@@ -17,11 +18,11 @@ export type PostgresStoreOptions = {
 };
 
 /**
- * `record` is the whole game. `version` is a copy of its version, for updates to compare.
+ * `record` is the whole game. `version` and `deadline` are copies of its fields, for queries to use.
  *
  * It's `json`, not `jsonb`, because `jsonb` rejects strings that contain \u0000, which clients can send.
  *
- * The lock is held until both statements are done: without it, two servers starting at once can both try
+ * The lock is held until all the statements are done: without it, two servers starting at once can both try
  * to create the table, and `if not exists` doesn't stop one of them from failing.
  */
 const CREATE_TABLE = `
@@ -29,8 +30,10 @@ const CREATE_TABLE = `
   create table if not exists games (
     id      text    primary key,
     version integer not null,
+    deadline double precision, -- epoch ms, as in JavaScript
     record  json    not null
   );
+  create index if not exists games_deadline on games (deadline) where deadline is not null;
 `;
 
 /**
@@ -67,8 +70,8 @@ export class PostgresStore implements GameStore {
 
   async create(record: GameRecord): Promise<void> {
     const { rowCount } = await this.#pool.query(
-      'insert into games (id, version, record) values ($1, $2, $3) on conflict (id) do nothing',
-      [record.id, record.version, JSON.stringify(record)],
+      'insert into games (id, version, deadline, record) values ($1, $2, $3, $4) on conflict (id) do nothing',
+      [record.id, record.version, record.deadline, JSON.stringify(record)],
     );
     if (rowCount === 0) throw new Error(`Game ${record.id} already exists`);
   }
@@ -83,15 +86,18 @@ export class PostgresStore implements GameStore {
 
       assertValidUpdate(id, record.version, next);
       const { rowCount } = await this.#pool.query(
-        'update games set version = $3, record = $4 where id = $1 and version = $2',
-        [id, record.version, next.version, JSON.stringify(next)],
+        'update games set version = $3, deadline = $4, record = $5 where id = $1 and version = $2',
+        [id, record.version, next.version, next.deadline, JSON.stringify(next)],
       );
       if (rowCount === 1) return result;
     }
   }
 
-  async ids(): Promise<string[]> {
-    const { rows } = await this.#pool.query<{ id: string }>('select id from games');
-    return rows.map((row) => row.id);
+  async dueBy(time: number): Promise<GameDeadline[]> {
+    const { rows } = await this.#pool.query<GameDeadline>(
+      'select id, version, deadline from games where deadline <= $1 order by deadline',
+      [time],
+    );
+    return rows;
   }
 }

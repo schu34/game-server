@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it, type TestContext } from 'node:test';
 import { defineGame, noConfig, ok } from '@gs/sdk';
 import { GameManager, GameRegistry, MemoryStore } from '../src/index.ts';
+import { CasStore } from './fixtures/cas-store.ts';
 import { counterGame, secretPickGame, type CounterState } from './fixtures/games.ts';
 import { captureLogger, LEVEL } from './fixtures/logger.ts';
 
@@ -100,7 +101,7 @@ describe('deadlines (timing primitives)', () => {
     assert.equal((await manager.get(timed.id)).version, finished.version);
   });
 
-  it('init re-arms deadlines for games loaded from a snapshot', async (t) => {
+  it('init arms timers for games loaded from a snapshot', async (t) => {
     const advance = useFakeTime(t);
     const registry = new GameRegistry().register(counterGame);
     const store = new MemoryStore();
@@ -115,7 +116,7 @@ describe('deadlines (timing primitives)', () => {
     restored.close();
   });
 
-  it('init skips games whose type is no longer registered', async (t) => {
+  it('init copes with games whose type is no longer registered', async (t) => {
     const advance = useFakeTime(t);
     const store = new MemoryStore();
     const original = new GameManager({
@@ -177,6 +178,126 @@ describe('deadlines (timing primitives)', () => {
     assert.equal(errors()[0]!.gameId, game.id);
     assert.match((errors()[0]!.err as { message: string }).message, /did not move the deadline forward/);
     assert.equal((await manager.get(game.id)).version, started.version);
+  });
+
+  describe('with several servers sharing a store', () => {
+    const registry = new GameRegistry().register(counterGame);
+
+    it("applies another server's deadline on time, even if that server is gone", async (t) => {
+      const advance = useFakeTime(t);
+      const store = new CasStore();
+      const newServer = new GameManager({ registry, store });
+      await newServer.init(); // starts first, when there is no game yet
+      const oldServer = new GameManager({ registry, store });
+      const { id } = await timedGame(oldServer, 8_000);
+      oldServer.close();
+
+      await advance(5_000); // the new server's next check finds the deadline
+      await advance(2_999);
+      assert.deepEqual(await turnOf(newServer, id), ['p1']);
+      await advance(1);
+      assert.deepEqual(await turnOf(newServer, id), ['p2']);
+      newServer.close();
+    });
+
+    it('applies a deadline once, however many servers have a timer for it', async (t) => {
+      const advance = useFakeTime(t);
+      const store = new CasStore();
+      const managers = [1, 2, 3].map(() => new GameManager({ registry, store }));
+      const { id } = await timedGame(managers[0]!);
+      for (const manager of managers) await manager.init();
+
+      const before = await managers[0]!.get(id);
+      await advance(1000);
+      assert.equal((await managers[0]!.get(id)).version, before.version + 1);
+      assert.equal(
+        managers.reduce((sum, manager) => sum + manager.counters.deadlines, 0),
+        1,
+      );
+      for (const manager of managers) manager.close();
+    });
+  });
+
+  it('keeps checking after the store fails, and stops when closed', async (t) => {
+    const advance = useFakeTime(t);
+    let checks = 0;
+    class FlakyStore extends MemoryStore {
+      override async dueBy(time: number) {
+        checks += 1;
+        if (checks === 2) throw new Error('database down');
+        return super.dueBy(time);
+      }
+    }
+    const { logger, entries } = captureLogger();
+    const manager = new GameManager({ registry: new GameRegistry(), store: new FlakyStore(), logger });
+    await manager.init();
+    await advance(5_000);
+    assert.equal(entries.at(-1)?.msg, 'checking deadlines failed');
+    await advance(5_000);
+    assert.equal(checks, 3);
+    manager.close();
+    await advance(60_000);
+    assert.equal(checks, 3);
+  });
+
+  it('retries a deadline that fails, waiting longer each time', async (t) => {
+    const advance = useFakeTime(t);
+    let broken = true;
+    const attempts: number[] = [];
+    const flaky = defineGame<{ at: number | null }>({
+      type: 'flaky',
+      minPlayers: 1,
+      maxPlayers: 1,
+      parseConfig: noConfig,
+      setup: ({ now }) => ({ at: now }),
+      parseMove: () => ok(null),
+      applyMove: (s) => ok(s),
+      activePlayers: () => ['p1'],
+      outcome: () => null,
+      deadline: (s) => s.at,
+      onDeadline: (_, { now }) => {
+        attempts.push(now - T0);
+        if (broken) throw new Error('boom');
+        return { at: null };
+      },
+    });
+    const { logger } = captureLogger();
+    const manager = new GameManager({ registry: new GameRegistry().register(flaky), logger });
+    await manager.init();
+    const { id } = await manager.create('flaky');
+    await manager.join(id, 'Solo');
+    for (let i = 0; i < 60; i++) {
+      await advance(1_000);
+      await advance(0); // a check may have armed a timer that is due at once
+    }
+    assert.equal(attempts.length, 3, `attempts at ${attempts}`);
+    assert.ok(attempts[2]! - attempts[1]! > attempts[1]! - attempts[0]!, `attempts at ${attempts}`);
+
+    broken = false;
+    for (let i = 0; i < 60; i++) {
+      await advance(1_000);
+      await advance(0);
+    }
+    assert.equal((await manager.get(id)).deadline, null);
+    assert.equal(attempts.length, 4);
+    manager.close();
+  });
+
+  it('clears a saved deadline if the game no longer has any', async (t) => {
+    const advance = useFakeTime(t);
+    const store = new MemoryStore();
+    const before = new GameManager({ registry: new GameRegistry().register(counterGame), store });
+    const { id } = await timedGame(before);
+    before.close();
+
+    const { deadline: _, onDeadline: __, ...untimed } = counterGame;
+    const after = new GameManager({ registry: new GameRegistry().register(untimed), store });
+    await after.init();
+    await advance(1000);
+    const game = await after.get(id);
+    assert.equal(game.deadline, null);
+    assert.deepEqual(game.activePlayers, ['p1']); // otherwise unchanged
+    after.close();
   });
 
   it('registry requires deadline and onDeadline together', () => {

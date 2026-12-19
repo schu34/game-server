@@ -5,6 +5,9 @@ import type { GameRecord } from './record.ts';
 /** What an update decided: the record to save (`null` to leave the game as it is) and what to return. */
 export type GameUpdate<T> = { next: GameRecord | null; result: T };
 
+/** A saved deadline, and the version of the game it belongs to. */
+export type GameDeadline = { id: string; version: number; deadline: number };
+
 /**
  * Persistence boundary. Each implementation provides its own concurrency control, in whatever way suits
  * it: a synchronous critical section in memory, a row lock, or compare-and-set with retries.
@@ -36,8 +39,11 @@ export interface GameStore {
    */
   update<T>(id: string, fn: (record: GameRecord) => GameUpdate<T>): Promise<T>;
 
-  /** Every stored game's id. */
-  ids(): Promise<string[]>;
+  /**
+   * The games whose saved `deadline` is at or before `time` (epoch ms), overdue ones included, earliest
+   * first. Servers call this every few seconds, so it must not read every game.
+   */
+  dueBy(time: number): Promise<GameDeadline[]>;
 }
 
 /**
@@ -47,6 +53,8 @@ export interface GameStore {
  */
 export class MemoryStore implements GameStore {
   readonly #data = new Map<string, string>();
+  /** The games that have a deadline, so that `dueBy` needn't parse every record. */
+  readonly #deadlines = new Map<string, GameDeadline>();
 
   async init(): Promise<void> {} // nothing to prepare
 
@@ -57,7 +65,7 @@ export class MemoryStore implements GameStore {
 
   async create(record: GameRecord): Promise<void> {
     if (this.#data.has(record.id)) throw new Error(`Game ${record.id} already exists`);
-    this.#data.set(record.id, JSON.stringify(record));
+    this.#save(record);
   }
 
   // Atomic because nothing here awaits: no other code can run between the load and the save.
@@ -68,13 +76,23 @@ export class MemoryStore implements GameStore {
     const { next, result } = fn(record);
     if (next) {
       assertValidUpdate(id, record.version, next);
-      this.#data.set(id, JSON.stringify(next));
+      this.#save(next);
     }
     return result;
   }
 
-  async ids(): Promise<string[]> {
-    return [...this.#data.keys()];
+  async dueBy(time: number): Promise<GameDeadline[]> {
+    return [...this.#deadlines.values()]
+      .filter(({ deadline }) => deadline <= time)
+      .sort((a, b) => a.deadline - b.deadline)
+      .map((due) => ({ ...due }));
+  }
+
+  #save(record: GameRecord): void {
+    const { id, version, deadline } = record;
+    this.#data.set(id, JSON.stringify(record));
+    if (deadline === null) this.#deadlines.delete(id);
+    else this.#deadlines.set(id, { id, version, deadline });
   }
 
   /** Dump all records, e.g. to save a snapshot before shutdown. */
@@ -86,7 +104,7 @@ export class MemoryStore implements GameStore {
   static fromSnapshot(snapshot: string): MemoryStore {
     const store = new MemoryStore();
     for (const record of JSON.parse(snapshot) as GameRecord[]) {
-      store.#data.set(record.id, JSON.stringify(record));
+      store.#save(record);
     }
     return store;
   }

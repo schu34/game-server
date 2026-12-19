@@ -86,9 +86,16 @@ To act when time runs out, a game implements both:
 - `deadline(state)` → epoch ms when it next needs attention, or `null`
 - `onDeadline(state, { now })` → the next state (skip a turn, auto-resolve a round, forfeit a player…)
 
-The server arms a timer from `deadline(state)` after every change, so a move that pushes the deadline back cancels
-the old one. Because the deadline comes from state, the server can rebuild every timer after a restart:
-call `manager.init()` at startup. Clients see the current deadline as `GameView.deadline` for countdowns.
+The server calls `deadline(state)` after every change and saves the result with the game. **The saved deadline is
+the source of truth.** In-process timers only make the server act on it promptly:
+
+- A change arms a timer in the process that made it, and cancels the one for the old deadline.
+- `manager.init()`, called once at startup, looks in the store at once and then every 5 s
+  (`deadlineCheckMs`), and arms timers for deadlines that are coming up or overdue. So a deadline still fires if it
+  was set before a restart, or by another server that has since gone. If several servers act on the same
+  deadline, only one takes effect. If `onDeadline` or the store fails, it is tried again, less and less often.
+
+Clients see the current deadline as `GameView.deadline` for countdowns.
 With `defineSimultaneousGame`, set `timeLimitMs(state)` instead: when it expires the round resolves with
 whatever was submitted, and `resolve`'s `missing` lists who didn't decide, so each game sets its own policy.
 
@@ -124,10 +131,11 @@ The store also provides the concurrency control, so the manager takes no locks:
 - `update(id, fn)` atomically loads a game, runs `fn` on it and saves the result. `fn` is synchronous and
   free of side effects, so a store may run it again: `MemoryStore` does it all without awaiting, while
   `PostgresStore` uses compare-and-set on `version` (which every saved change increases) and retries.
-- `ids()` lists every game.
+- `dueBy(time)` lists the games whose saved deadline is at or before `time`.
 
-Deadline timers, change events, logs and counters run after the save, once per saved change. They are still
-per process: a server isn't told about changes that another process makes to a shared store.
+Timers, change events, logs and counters run after the save, once per saved change. Change events are still
+per process: a server isn't told about changes that another process makes to a shared store, so its SSE
+streams miss them. Deadlines don't have this problem (see Timing primitives).
 
 `PostgresStore` keeps one row per game in a `games` table, which it creates if needed. The dev server picks
 its store from the `STORE` variable: `memory` (the default) or `postgres`, which also needs `DATABASE_URL`. It
