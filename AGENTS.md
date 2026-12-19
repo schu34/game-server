@@ -20,6 +20,9 @@ pnpm run format:check   # Prettier; `pnpm run format` fixes it
 pnpm run build          # any package with a build script (none yet)
 ```
 
+After changing a store or `GameStore`, also run the tests against Postgres, or its tests are skipped:
+`pnpm run db:up`, then set `TEST_DATABASE_URL` as the README's Storage section shows.
+
 All of these must pass, and CI (`.github/workflows/ci.yml`) runs them on every PR. Don't skip or
 weaken a failing test to get there; fix the cause, or say plainly that you couldn't.
 
@@ -61,7 +64,8 @@ weaken a failing test to get there; fix the cause, or say plainly that you could
   newer change having got there first. `#schedule` ignores a record older than the one its timer came
   from, and `onChange` listeners must `get()` the game rather than trust the version they are given.
 - **A new `GameStore` must pass the contract suite.** Call `testStoreContract` from
-  `packages/server/test/fixtures/store-contract.ts` with it, as `test/store.test.ts` does. A new promise
+  `@gs/server/store-contract` (`packages/server/test/fixtures/store-contract.ts`) with it, as
+  `packages/store-postgres/test/store.test.ts` does. A new promise
   the manager relies on goes in that suite.
 - **Every outgoing state goes through the game's `view`.** That covers responses, SSE and anything
   new you add. Never send the raw record: key hashes, the seed and the move log stay server-side.

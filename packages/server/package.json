@@ -3,7 +3,10 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "exports": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./store-contract": "./test/fixtures/store-contract.ts"
+  },
   "dependencies": {
     "@gs/sdk": "workspace:*",
     "@hono/node-server": "2.1.5",

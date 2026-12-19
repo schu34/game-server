@@ -29,7 +29,8 @@ jobs:
           - name: Format
             run: pnpm run format:check
           - name: Test
-            run: pnpm test
+            # The store tests need a real Postgres: the same one as in local development.
+            run: pnpm run db:up && TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5432/games pnpm test
           - name: Build
             run: pnpm run build
     steps:
