@@ -26,6 +26,7 @@ pnpm run db:up      # local Postgres in Docker (db:down stops it, db:reset also 
 | -------------------------------- | --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
 | `packages/sdk` (`@gs/sdk`)       | Game contract + wire types                                                                    | nothing                                                                       |
 | `packages/server` (`@gs/server`) | Engine (`core/`) + HTTP/SSE transport on [Hono](https://hono.dev) (`http/`)                   | `@gs/sdk`, `hono`, `@hono/node-server`, `pino`                                |
+| `packages/store-postgres`        | `GameStore` that keeps games in Postgres                                                      | `@gs/server`, `@gs/sdk`, `pg`                                                 |
 | `packages/client` (`@gs/client`) | Generic fetch/SSE client                                                                      | `@gs/sdk`                                                                     |
 | `games/tic-tac-toe`              | POC turn-based game                                                                           | `@gs/sdk`, `immer` (its CLI demo also uses `@gs/client`, as a dev dependency) |
 | `games/two-thirds`               | POC simultaneous-decision game                                                                | `@gs/sdk`, `immer`                                                            |
@@ -111,7 +112,7 @@ get 409s from each other.
 
 ## Storage
 
-`GameStore` is async so a database store can replace `MemoryStore` later. `MemoryStore` keeps records as
+There are two stores: `MemoryStore`, the default, and `PostgresStore`. `MemoryStore` keeps records as
 JSON strings, so a game that returns non-serializable state fails immediately. `snapshot()` and
 `MemoryStore.fromSnapshot()` save and restore all games.
 
@@ -120,17 +121,32 @@ The store also provides the concurrency control, so the manager takes no locks:
 - `get(id)` returns the latest saved game. It doesn't wait for a change that is still being saved.
 - `create(record)` saves a new game at version 0, and fails if the id is taken.
 - `update(id, fn)` atomically loads a game, runs `fn` on it and saves the result. `fn` is synchronous and
-  free of side effects, so a store may run it again: `MemoryStore` does it all without awaiting, while a
-  database could use a row lock, or compare-and-set on `version` (which every saved change increases).
+  free of side effects, so a store may run it again: `MemoryStore` does it all without awaiting, while
+  `PostgresStore` uses compare-and-set on `version` (which every saved change increases) and retries.
 - `ids()` lists every game.
 
 Deadline timers, change events, logs and counters run after the save, once per saved change. They are still
 per process: a server isn't told about changes that another process makes to a shared store.
 
-For work on a database store, `pnpm run db:up` starts a local Postgres (`compose.yaml`; needs Docker) at
-`postgres://postgres:postgres@localhost:5432/games`. No package uses it yet.
+`PostgresStore` keeps one row per game in a `games` table, which it creates if needed. The dev server doesn't
+use it yet. To use it in a server of your own:
 
-To add a store, run the contract suite in `packages/server/test/fixtures/store-contract.ts` against it.
+```ts
+const store = await PostgresStore.open({ pool: { connectionString: process.env.DATABASE_URL }, logger });
+const { server, manager } = createGameServer({ registry, store, logger });
+await manager.restoreTimers();
+// on shutdown, after closing the server: await store.close();
+```
+
+Its tests need a real Postgres and are skipped without one, except in CI. `pnpm run db:up` starts one in
+Docker (`compose.yaml`). The tests use a temporary schema, so they leave its other data alone:
+
+```
+pnpm run db:up
+TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5432/games pnpm test
+```
+
+To add a store, run the contract suite (`testStoreContract` from `@gs/server/store-contract`) against it.
 
 ## Logging
 
