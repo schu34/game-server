@@ -9,11 +9,14 @@
     "@gs/game-two-thirds": "workspace:*",
     "@gs/game-undercut": "workspace:*",
     "@gs/server": "workspace:*",
+    "@gs/store-postgres": "workspace:*",
     "pino": "10.4.0",
     "pino-pretty": "13.2.0"
   },
   "devDependencies": {
     "@gs/client": "workspace:*",
-    "@gs/sdk": "workspace:*"
+    "@gs/sdk": "workspace:*",
+    "@types/pg": "8.23.1",
+    "pg": "8.23.1"
   }
 }
