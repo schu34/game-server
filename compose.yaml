@@ -1,0 +1,25 @@
+# Local Postgres for development and tests. Nothing uses it in production.
+#   pnpm run db:up      start it and wait until it accepts connections
+#   pnpm run db:down    stop it, keeping the data
+#   pnpm run db:reset   stop it and delete the data
+name: games-server
+
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: games
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - '127.0.0.1:5432:5432' # this machine only
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      # Over TCP: while the image sets up a new database, it only listens on the Unix socket.
+      test: ['CMD', 'pg_isready', '-h', '127.0.0.1', '-U', 'postgres', '-d', 'games']
+      interval: 1s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  postgres-data:
