@@ -61,6 +61,18 @@ export async function createAndJoin(type: string, name: string, config?: Json): 
   return game.id;
 }
 
+/** Whole seconds until `deadline` (epoch ms), counting down to 0. Null without one. Assumes this device's clock is right. */
+export function useSecondsLeft(deadline: number | null): number | null {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    if (deadline === null) return;
+    setNow(Date.now());
+    const timer = setInterval(() => setNow(Date.now()), 200);
+    return () => clearInterval(timer);
+  }, [deadline]);
+  return deadline === null ? null : Math.max(0, Math.ceil((deadline - now) / 1000));
+}
+
 // ---------------------------------------------------------------------------
 // The live game.
 // ---------------------------------------------------------------------------

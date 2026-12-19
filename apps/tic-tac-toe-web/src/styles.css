@@ -137,6 +137,16 @@ button:disabled {
   font-weight: 600;
 }
 
+.timer {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.timer.urgent {
+  color: var(--error);
+  font-weight: 600;
+}
+
 .board {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
