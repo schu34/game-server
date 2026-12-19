@@ -49,13 +49,20 @@ weaken a failing test to get there; fix the cause, or say plainly that you could
 
 - **`core/` is transport-agnostic.** `GameManager` must not know about HTTP, Hono or SSE. Transport
   code goes in `http/`, which turns `GameError`s into responses in one place (`app.onError`).
-- **Every write to a game goes through `#withLock`.** Load, validate, compute and commit inside the
-  same locked callback, using the `tx` it is given: `tx.load()` then `tx.commit(next)`. `tx` is the
-  only way to commit, and it refuses once the lock is released or for another game's record (see
-  `core/locks.ts`). The manager keeps no reference to the store: every read and write, including
-  `create()`, goes through a lock. `get()` takes the read lock, so it waits for writes in progress and
-  runs alongside other reads. Never call `get()` from inside a write on the same game: it would wait
-  for itself.
+- **Every change to a game goes through `GameManager.#update`,** which calls the store's atomic
+  `update` (new games use `store.create`). The manager holds no locks: concurrency control belongs to
+  the store. The callback gets the saved record and returns the next one, or `next: null` for no change.
+  `#update` sets `version` and `updatedAt`; every saved change must increase `version`, because a store
+  may use it as its compare-and-set token.
+- **Update callbacks are synchronous and have no side effects.** A store may run one several times and
+  keep only the last run. Load and validate inside the callback, never before it. Log, count, emit and
+  arm timers only after `#update` resolves.
+- **Saved changes can be reported out of order.** Anything that runs after `#update` must cope with a
+  newer change having got there first. `#schedule` ignores a record older than the one its timer came
+  from, and `onChange` listeners must `get()` the game rather than trust the version they are given.
+- **A new `GameStore` must pass the contract suite.** Call `testStoreContract` from
+  `packages/server/test/fixtures/store-contract.ts` with it, as `test/store.test.ts` does. A new promise
+  the manager relies on goes in that suite.
 - **Every outgoing state goes through the game's `view`.** That covers responses, SSE and anything
   new you add. Never send the raw record: key hashes, the seed and the move log stay server-side.
   The tests assert this; keep them passing and extend them for new endpoints.

@@ -1,14 +1,36 @@
+import { ErrorCode } from '@gs/sdk';
+import { GameError } from './errors.ts';
 import type { GameRecord } from './record.ts';
 
+/** What an update decided: the record to save (`null` to leave the game as it is) and what to return. */
+export type GameUpdate<T> = { next: GameRecord | null; result: T };
+
 /**
- * Persistence boundary. Async so a database-backed store can drop in later.
- * The GameManager serializes operations per game, so implementations don't need locking.
+ * Persistence boundary. Each implementation provides its own concurrency control, in whatever way suits
+ * it: a synchronous critical section in memory, a row lock, or compare-and-set with retries.
+ * Run `test/fixtures/store-contract.ts` against every implementation.
  */
 export interface GameStore {
+  /** The latest saved record, as a copy the caller may keep. */
   get(id: string): Promise<GameRecord | undefined>;
-  put(record: GameRecord): Promise<void>;
-  delete(id: string): Promise<boolean>;
-  list(): Promise<GameRecord[]>;
+
+  /** Save a new game. Rejects, changing nothing, if the id is already taken. */
+  create(record: GameRecord): Promise<void>;
+
+  /**
+   * Atomically load a game, compute its next record and save it. No other update is lost or seen half-done.
+   *
+   * - `fn` is synchronous and may run more than once (a compare-and-set store retries it), so it must
+   *   have no side effects. Only the last run's record is saved, and only its result is returned.
+   * - `next: null` saves nothing. If `fn` throws, the update rejects with that error and saves nothing.
+   * - `next` must keep the game's id and increase `version`, which a store may use as its compare-and-set
+   *   token. Anything else is a bug: the update rejects and saves nothing.
+   * - Rejects with a NOT_FOUND `GameError`, without running `fn`, if there is no such game.
+   */
+  update<T>(id: string, fn: (record: GameRecord) => GameUpdate<T>): Promise<T>;
+
+  /** Every stored game's id. */
+  ids(): Promise<string[]>;
 }
 
 /**
@@ -24,16 +46,27 @@ export class MemoryStore implements GameStore {
     return raw === undefined ? undefined : (JSON.parse(raw) as GameRecord);
   }
 
-  async put(record: GameRecord): Promise<void> {
+  async create(record: GameRecord): Promise<void> {
+    if (this.#data.has(record.id)) throw new Error(`Game ${record.id} already exists`);
     this.#data.set(record.id, JSON.stringify(record));
   }
 
-  async delete(id: string): Promise<boolean> {
-    return this.#data.delete(id);
+  // Atomic because nothing here awaits: no other code can run between the load and the save.
+  async update<T>(id: string, fn: (record: GameRecord) => GameUpdate<T>): Promise<T> {
+    const raw = this.#data.get(id);
+    if (raw === undefined) throw new GameError(ErrorCode.NOT_FOUND, 'Game not found');
+    const record = JSON.parse(raw) as GameRecord;
+    const { version } = record; // read first: `fn` may change the record in place
+    const { next, result } = fn(record);
+    if (next) {
+      assertValidUpdate(id, version, next);
+      this.#data.set(id, JSON.stringify(next));
+    }
+    return result;
   }
 
-  async list(): Promise<GameRecord[]> {
-    return [...this.#data.values()].map((raw) => JSON.parse(raw) as GameRecord);
+  async ids(): Promise<string[]> {
+    return [...this.#data.keys()];
   }
 
   /** Dump all records, e.g. to save a snapshot before shutdown. */
@@ -48,5 +81,13 @@ export class MemoryStore implements GameStore {
       store.#data.set(record.id, JSON.stringify(record));
     }
     return store;
+  }
+}
+
+/** For stores: check the record an update wants to save. Failing is a programming bug, so it's a plain Error. */
+export function assertValidUpdate(id: string, version: number, next: GameRecord): void {
+  if (next.id !== id) throw new Error(`Update of game ${id} cannot save game ${next.id}`);
+  if (next.version <= version) {
+    throw new Error(`Update of game ${id} must increase its version (${version} → ${next.version})`);
   }
 }

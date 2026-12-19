@@ -12,7 +12,7 @@ function useFakeTime(t: TestContext) {
   t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: T0 });
   return async (ms: number) => {
     t.mock.timers.tick(ms);
-    // Deadline handlers are async (lock + store); let them settle. setImmediate isn't mocked.
+    // Deadline handlers are async (they go through the store); let them settle. setImmediate isn't mocked.
     for (let i = 0; i < 10; i++) await new Promise((resolve) => setImmediate(resolve));
   };
 }

@@ -112,7 +112,21 @@ get 409s from each other.
 
 `GameStore` is async so a database store can replace `MemoryStore` later. `MemoryStore` keeps records as
 JSON strings, so a game that returns non-serializable state fails immediately. `snapshot()` and
-`MemoryStore.fromSnapshot()` save and restore all games. The manager runs operations on one game one at a time.
+`MemoryStore.fromSnapshot()` save and restore all games.
+
+The store also provides the concurrency control, so the manager takes no locks:
+
+- `get(id)` returns the latest saved game. It doesn't wait for a change that is still being saved.
+- `create(record)` saves a new game at version 0, and fails if the id is taken.
+- `update(id, fn)` atomically loads a game, runs `fn` on it and saves the result. `fn` is synchronous and
+  free of side effects, so a store may run it again: `MemoryStore` does it all without awaiting, while a
+  database could use a row lock, or compare-and-set on `version` (which every saved change increases).
+- `ids()` lists every game.
+
+Deadline timers, change events, logs and counters run after the save, once per saved change. They are still
+per process: a server isn't told about changes that another process makes to a shared store.
+
+To add a store, run the contract suite in `packages/server/test/fixtures/store-contract.ts` against it.
 
 ## Logging
 
