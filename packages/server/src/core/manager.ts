@@ -62,10 +62,11 @@ export class GameManager {
   }
 
   /**
-   * Re-arm deadline timers for every active game in the store. Call once at startup when
-   * using a store that already holds games (e.g. restored from a snapshot).
+   * Prepare the store, then re-arm deadline timers for every active game in it. Call once at startup,
+   * before anything else.
    */
-  async restoreTimers(): Promise<void> {
+  async init(): Promise<void> {
+    await this.#store.init();
     for (const gameId of await this.#store.ids()) {
       try {
         const { record, definition } = await this.#load(gameId);

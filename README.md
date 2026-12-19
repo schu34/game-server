@@ -88,7 +88,7 @@ To act when time runs out, a game implements both:
 
 The server arms a timer from `deadline(state)` after every change, so a move that pushes the deadline back cancels
 the old one. Because the deadline comes from state, the server can rebuild every timer after a restart:
-call `manager.restoreTimers()` at startup. Clients see the current deadline as `GameView.deadline` for countdowns.
+call `manager.init()` at startup. Clients see the current deadline as `GameView.deadline` for countdowns.
 With `defineSimultaneousGame`, set `timeLimitMs(state)` instead: when it expires the round resolves with
 whatever was submitted, and `resolve`'s `missing` lists who didn't decide, so each game sets its own policy.
 
@@ -118,6 +118,7 @@ JSON strings, so a game that returns non-serializable state fails immediately. `
 
 The store also provides the concurrency control, so the manager takes no locks:
 
+- `init()` prepares the store, such as by creating tables. `manager.init()` calls it at startup.
 - `get(id)` returns the latest saved game. It doesn't wait for a change that is still being saved.
 - `create(record)` saves a new game at version 0, and fails if the id is taken.
 - `update(id, fn)` atomically loads a game, runs `fn` on it and saves the result. `fn` is synchronous and
@@ -132,9 +133,9 @@ per process: a server isn't told about changes that another process makes to a s
 use it yet. To use it in a server of your own:
 
 ```ts
-const store = await PostgresStore.open({ pool: { connectionString: process.env.DATABASE_URL }, logger });
+const store = new PostgresStore({ pool: { connectionString: process.env.DATABASE_URL }, logger });
 const { server, manager } = createGameServer({ registry, store, logger });
-await manager.restoreTimers();
+await manager.init();
 // on shutdown, after closing the server: await store.close();
 ```
 

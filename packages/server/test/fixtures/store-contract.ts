@@ -33,14 +33,26 @@ function append(record: GameRecord, item: number): GameRecord {
 
 /** The behaviour every `GameStore` must have. Call it at the top level of a test file, once per implementation. */
 export function testStoreContract(name: string, createStore: () => GameStore | Promise<GameStore>): void {
-  async function setup() {
+  async function initStore() {
     const store = await createStore();
+    await store.init();
+    return store;
+  }
+
+  async function setup() {
+    const store = await initStore();
     const record = newRecord();
     await store.create(record);
     return { store, record, id: record.id };
   }
 
   describe(`GameStore contract: ${name}`, () => {
+    it('init can run again, also in parallel, and keeps the stored games', async () => {
+      const { store, record, id } = await setup();
+      await Promise.all([store.init(), store.init(), store.init()]);
+      assert.deepEqual(await store.get(id), record);
+    });
+
     it('creates, gets and lists games', async () => {
       const { store, record, id } = await setup();
       const other = newRecord();
@@ -58,7 +70,7 @@ export function testStoreContract(name: string, createStore: () => GameStore | P
     });
 
     it('only one of several parallel creates with the same id succeeds', async () => {
-      const store = await createStore();
+      const store = await initStore();
       const record = newRecord();
       const results = await Promise.allSettled(['a', 'b', 'c'].map((seed) => store.create({ ...record, seed })));
       assert.equal(results.filter((r) => r.status === 'fulfilled').length, 1);
@@ -77,7 +89,7 @@ export function testStoreContract(name: string, createStore: () => GameStore | P
     });
 
     it('update rejects a missing id with NOT_FOUND, without running fn or creating the game', async () => {
-      const store = await createStore();
+      const store = await initStore();
       const id = randomUUID();
       let ran = false;
       await assert.rejects(

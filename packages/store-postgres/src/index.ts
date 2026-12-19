@@ -41,23 +41,17 @@ const CREATE_TABLE = `
 export class PostgresStore implements GameStore {
   readonly #pool: Pool;
 
-  private constructor(pool: Pool) {
-    this.#pool = pool;
+  /** Doesn't connect yet: the first query does, normally `init`'s. Call `close()` when done. */
+  constructor({ pool, logger }: PostgresStoreOptions) {
+    // By default `pg` waits forever for a connection, so requests would hang while the database is down.
+    this.#pool = new Pool({ connectionTimeoutMillis: 10_000, ...pool });
+    // Without a listener, a broken idle connection would crash the process.
+    this.#pool.on('error', (err) => logger.warn({ err }, 'idle database connection failed'));
   }
 
-  /** Connect, and create the table if it isn't there. Call `close()` when done. */
-  static async open({ pool: config, logger }: PostgresStoreOptions): Promise<PostgresStore> {
-    // By default `pg` waits forever for a connection, so requests would hang while the database is down.
-    const pool = new Pool({ connectionTimeoutMillis: 10_000, ...config });
-    // Without a listener, a broken idle connection would crash the process.
-    pool.on('error', (err) => logger.warn({ err }, 'idle database connection failed'));
-    try {
-      await pool.query(CREATE_TABLE);
-    } catch (error) {
-      await pool.end();
-      throw error;
-    }
-    return new PostgresStore(pool);
+  /** Create the table if it isn't there. Rejects if the database can't be reached. */
+  async init(): Promise<void> {
+    await this.#pool.query(CREATE_TABLE);
   }
 
   /** Wait for running queries, then disconnect. The store can't be used afterwards. */

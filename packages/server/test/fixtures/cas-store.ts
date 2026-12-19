@@ -16,6 +16,8 @@ export class CasStore implements GameStore {
     this.#conflicts = conflicts;
   }
 
+  async init(): Promise<void> {}
+
   async get(id: string): Promise<GameRecord | undefined> {
     await null; // a round trip: other operations may run here
     return this.#read(id);

@@ -11,6 +11,12 @@ export type GameUpdate<T> = { next: GameRecord | null; result: T };
  * Run `test/fixtures/store-contract.ts` against every implementation.
  */
 export interface GameStore {
+  /**
+   * Prepare the store for use, such as by creating tables. `GameManager.init` calls it at startup, before
+   * anything else. It must keep existing games, and be safe to run again or by several servers at once.
+   */
+  init(): Promise<void>;
+
   /** The latest saved record, as a copy the caller may keep. */
   get(id: string): Promise<GameRecord | undefined>;
 
@@ -40,6 +46,8 @@ export interface GameStore {
  */
 export class MemoryStore implements GameStore {
   readonly #data = new Map<string, string>();
+
+  async init(): Promise<void> {} // nothing to prepare
 
   async get(id: string): Promise<GameRecord | undefined> {
     const raw = this.#data.get(id);
