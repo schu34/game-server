@@ -31,9 +31,6 @@ export interface GameStore {
 
   /** Every stored game's id. */
   ids(): Promise<string[]>;
-
-  /** Unconditional save, used by the manager until it moves to `update`. */
-  put(record: GameRecord): Promise<void>;
 }
 
 /**
@@ -70,10 +67,6 @@ export class MemoryStore implements GameStore {
 
   async ids(): Promise<string[]> {
     return [...this.#data.keys()];
-  }
-
-  async put(record: GameRecord): Promise<void> {
-    this.#data.set(record.id, JSON.stringify(record));
   }
 
   /** Dump all records, e.g. to save a snapshot before shutdown. */

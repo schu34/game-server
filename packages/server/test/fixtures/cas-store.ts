@@ -48,10 +48,6 @@ export class CasStore implements GameStore {
     return [...this.#data.keys()];
   }
 
-  async put(record: GameRecord): Promise<void> {
-    this.#data.set(record.id, JSON.stringify(record));
-  }
-
   #read(id: string): GameRecord | undefined {
     const raw = this.#data.get(id);
     return raw === undefined ? undefined : (JSON.parse(raw) as GameRecord);
