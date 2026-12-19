@@ -17,6 +17,7 @@ pnpm run demo:undercut  # five bots play Undercut against it
 pnpm run demo:blackjack # three bots play blackjack, showing what a player and a spectator each see
 pnpm run bench      # load test: 1000 concurrent games for 30s (see apps/dev-server/bench/load.ts for options)
 pnpm run format     # Prettier (format:check to only check)
+pnpm run db:up      # local Postgres in Docker (db:down stops it, db:reset also deletes its data)
 ```
 
 ## Layout & dependency rules
@@ -125,6 +126,9 @@ The store also provides the concurrency control, so the manager takes no locks:
 
 Deadline timers, change events, logs and counters run after the save, once per saved change. They are still
 per process: a server isn't told about changes that another process makes to a shared store.
+
+For work on a database store, `pnpm run db:up` starts a local Postgres (`compose.yaml`; needs Docker) at
+`postgres://postgres:postgres@localhost:5432/games`. No package uses it yet.
 
 To add a store, run the contract suite in `packages/server/test/fixtures/store-contract.ts` against it.
 
