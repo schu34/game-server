@@ -196,6 +196,11 @@ export class GameManager {
       if (record.status === 'lobby') throw new GameError(ErrorCode.CONFLICT, 'Game has not started');
       if (record.status === 'finished') throw new GameError(ErrorCode.CONFLICT, 'Game is finished');
 
+      // The deadline has passed but nothing has acted on it yet. Do that now, and refuse the move: it was meant
+      // for the state before, and in a game with rounds it would otherwise count for the next one.
+      const expired = this.#expire(definition, record);
+      if (expired) return { next: expired, result: { playerId: player.id, late: true, parsedMove: null } };
+
       if (options.expectedVersion !== undefined && options.expectedVersion !== record.version) {
         throw new GameError(
           ErrorCode.CONFLICT,
@@ -224,8 +229,13 @@ export class GameManager {
 
       const entry = { kind: 'move', player: player.id, move: moveJson } as const;
       const next = this.#transition(definition, record, applied.value, entry);
-      return { next, result: { playerId: player.id, parsedMove: parsed.value as unknown } };
+      return { next, result: { playerId: player.id, late: false, parsedMove: parsed.value as unknown } };
     });
+
+    if (result.late) {
+      this.#countDeadline(record);
+      throw new GameError(ErrorCode.CONFLICT, 'The deadline for this move has passed');
+    }
 
     this.#counters.moves += 1;
     // At debug only, so a hidden move isn't in the default logs while the game is still on. It's what the

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it, type TestContext } from 'node:test';
-import { defineGame, noConfig, ok } from '@gs/sdk';
-import { GameManager, GameRegistry, MemoryStore } from '../src/index.ts';
+import { defineGame, defineSimultaneousGame, ErrorCode, noConfig, ok } from '@gs/sdk';
+import { GameError, GameManager, GameRegistry, MemoryStore, type GameStore } from '../src/index.ts';
 import { CasStore } from './fixtures/cas-store.ts';
 import { counterGame, secretPickGame, type CounterState } from './fixtures/games.ts';
 import { captureLogger, LEVEL } from './fixtures/logger.ts';
@@ -298,6 +298,86 @@ describe('deadlines (timing primitives)', () => {
     assert.equal(game.deadline, null);
     assert.deepEqual(game.activePlayers, ['p1']); // otherwise unchanged
     after.close();
+  });
+
+  describe('a move after the deadline, before any timer acted on it', () => {
+    /** Time moves on without timers firing, as when the server that had the timer is gone. */
+    function lateClock() {
+      let time = T0;
+      return { now: () => new Date(time), set: (ms: number) => (time = T0 + ms) };
+    }
+    const isLate = (error: unknown) =>
+      error instanceof GameError && error.code === ErrorCode.CONFLICT && /deadline/.test(error.message);
+
+    it('is rejected, and the deadline is applied instead', async () => {
+      const clock = lateClock();
+      const store: GameStore = new CasStore({ conflicts: 1 });
+      const manager = new GameManager({ registry: new GameRegistry().register(counterGame), store, now: clock.now });
+      const { id, ann, ben } = await timedGame(manager, 60_000);
+      const before = await manager.get(id);
+
+      clock.set(59_999);
+      await assert.rejects(manager.move(id, 'wrong key', { add: 1 }), { code: ErrorCode.UNAUTHORIZED });
+      clock.set(60_000);
+      await assert.rejects(manager.move(id, 'wrong key', { add: 1 }), { code: ErrorCode.UNAUTHORIZED });
+      assert.equal((await manager.get(id)).version, before.version); // only a player's move applies it
+
+      await assert.rejects(manager.move(id, ann.key, { add: 1 }), isLate);
+      const after = await manager.get(id);
+      assert.equal(after.version, before.version + 1);
+      assert.deepEqual(after.activePlayers, ['p2']);
+      assert.ok(after.status === 'active');
+      assert.equal((after.state as CounterState).count, 0);
+      assert.equal((await store.get(id))!.moves.at(-1)!.kind, 'deadline');
+      assert.equal(manager.counters.deadlines, 1);
+      assert.equal(manager.counters.moves, 0);
+
+      await manager.move(id, ben.key, { add: 1 }); // the game goes on
+      manager.close();
+    });
+
+    it('is accepted just before the deadline', async () => {
+      const clock = lateClock();
+      const manager = new GameManager({ registry: new GameRegistry().register(counterGame), now: clock.now });
+      const { id, ann } = await timedGame(manager, 60_000);
+      clock.set(59_999);
+      assert.equal((await manager.move(id, ann.key, { add: 1 })).activePlayers[0], 'p2');
+      manager.close();
+    });
+
+    it("doesn't count for the next round of a simultaneous game", async () => {
+      const guess = defineSimultaneousGame<{ rounds: number[] }, number>({
+        type: 'guess',
+        minPlayers: 2,
+        maxPlayers: 2,
+        parseConfig: noConfig,
+        setup: () => ({ rounds: [] }),
+        parseDecision: (input) => ok(input as number),
+        resolve: (game, decisions) => ({ rounds: [...game.rounds, Object.keys(decisions).length] }),
+        outcome: () => null,
+        timeLimitMs: () => 60_000,
+      });
+      const clock = lateClock();
+      const manager = new GameManager({ registry: new GameRegistry().register(guess), now: clock.now });
+      const { id } = await manager.create('guess');
+      const ann = await manager.join(id, 'Ann');
+      const ben = await manager.join(id, 'Ben');
+      await manager.move(id, ann.key, 1);
+      clock.set(60_001);
+      await assert.rejects(manager.move(id, ben.key, 2), isLate);
+      const game = await manager.get(id);
+      assert.ok(game.status === 'active');
+      assert.deepEqual(game.state, {
+        round: 2,
+        deciders: ['p1', 'p2'],
+        decided: [],
+        waitingOn: ['p1', 'p2'],
+        yourDecision: null,
+        roundDeadline: T0 + 120_001,
+        game: { rounds: [1] },
+      });
+      manager.close();
+    });
   });
 
   it('registry requires deadline and onDeadline together', () => {

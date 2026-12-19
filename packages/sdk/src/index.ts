@@ -87,6 +87,7 @@ export interface GameDefinition<TState extends Json = Json, TMove = Json, TConfi
    * Timing primitive: when (epoch ms) this game next wants `onDeadline` called, or null.
    * Derived from state, so the server can always reschedule timers (e.g. after a restore).
    * Re-evaluated after every change; if the state moves the deadline, the old one is dropped.
+   * Once it has passed, moves are rejected until `onDeadline` has run.
    */
   deadline?(state: TState): number | null;
 

@@ -94,6 +94,8 @@ the source of truth.** In-process timers only make the server act on it promptly
   (`deadlineCheckMs`), and arms timers for deadlines that are coming up or overdue. So a deadline still fires if it
   was set before a restart, or by another server that has since gone. If several servers act on the same
   deadline, only one takes effect. If `onDeadline` or the store fails, it is tried again, less and less often.
+- A move is checked against the saved deadline too. A player's move that arrives late is rejected with a 409, and
+  applies the deadline if nothing has yet, so it can't count for a later turn or round.
 
 Clients see the current deadline as `GameView.deadline` for countdowns.
 With `defineSimultaneousGame`, set `timeLimitMs(state)` instead: when it expires the round resolves with
