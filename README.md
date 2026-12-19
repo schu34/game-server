@@ -32,7 +32,7 @@ pnpm run db:up      # local Postgres in Docker (db:down stops it, db:reset also 
 | `games/two-thirds`               | POC simultaneous-decision game                                                                | `@gs/sdk`, `immer`                                                            |
 | `games/undercut`                 | Simultaneous card game: two-step rounds (pick a pair, then play one), cycles and eliminations | `@gs/sdk`, `immer` (its CLI demo also uses `@gs/client`, as a dev dependency) |
 | `games/blackjack`                | Turn-based card game with private hands, a hidden deck and a dealer                           | `@gs/sdk`, `immer` (its CLI demo also uses `@gs/client`, as a dev dependency) |
-| `apps/dev-server`                | Wires games into the server; load test in `bench/`                                            | `@gs/server`, the games, `pino`, `pino-pretty`                                |
+| `apps/dev-server`                | Wires games into the server; load test in `bench/`                                            | `@gs/server`, `@gs/store-postgres`, the games, `pino`, `pino-pretty`          |
 | `apps/tic-tac-toe-web`           | Experimental React UI for tic-tac-toe (Vite; `pnpm run dev:web`)                              | `@gs/client`, `@gs/sdk`, the game's types, `react`, `react-dom`               |
 
 The rules live in each package's `package.json`, and pnpm enforces them: a package can only resolve the
@@ -129,8 +129,15 @@ The store also provides the concurrency control, so the manager takes no locks:
 Deadline timers, change events, logs and counters run after the save, once per saved change. They are still
 per process: a server isn't told about changes that another process makes to a shared store.
 
-`PostgresStore` keeps one row per game in a `games` table, which it creates if needed. The dev server doesn't
-use it yet. To use it in a server of your own:
+`PostgresStore` keeps one row per game in a `games` table, which it creates if needed. The dev server uses it
+when `DATABASE_URL` is set, and won't start if it can't connect. Without it, games are kept in memory:
+
+```
+pnpm run db:up
+DATABASE_URL=postgres://postgres:postgres@localhost:5432/games pnpm run dev
+```
+
+To use it in a server of your own:
 
 ```ts
 const store = new PostgresStore({ poolConfig: { connectionString: process.env.DATABASE_URL }, logger });
@@ -139,7 +146,7 @@ await manager.init();
 // on shutdown, after closing the server: await store.close();
 ```
 
-Its tests need a real Postgres and are skipped without one, except in CI. `pnpm run db:up` starts one in
+The tests that use it need a real Postgres and are skipped without one, except in CI. `pnpm run db:up` starts one in
 Docker (`compose.yaml`). The tests use a temporary schema, so they leave its other data alone:
 
 ```

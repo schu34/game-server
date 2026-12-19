@@ -202,6 +202,9 @@ importers:
       '@gs/server':
         specifier: workspace:*
         version: link:../../packages/server
+      '@gs/store-postgres':
+        specifier: workspace:*
+        version: link:../../packages/store-postgres
       pino:
         specifier: 10.4.0
         version: 10.4.0
@@ -215,6 +218,12 @@ importers:
       '@gs/sdk':
         specifier: workspace:*
         version: link:../../packages/sdk
+      '@types/pg':
+        specifier: 8.23.1
+        version: 8.23.1
+      pg:
+        specifier: 8.23.1
+        version: 8.23.1
 
   apps/tic-tac-toe-web:
     dependencies:
