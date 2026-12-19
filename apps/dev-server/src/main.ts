@@ -1,3 +1,5 @@
+import type { AddressInfo } from 'node:net';
+import { PostgresStore } from '@gs/store-postgres';
 import { pino } from 'pino';
 import pretty from 'pino-pretty';
 import { buildServer } from './app.ts';
@@ -8,23 +10,36 @@ const port = Number(process.env.PORT ?? 3000);
 const level = process.env.LOG_LEVEL ?? 'info';
 const logger = process.stdout.isTTY ? pino({ level }, pretty({ translateTime: 'HH:MM:ss.l' })) : pino({ level });
 
-const { server, manager } = buildServer({ logger });
+// With DATABASE_URL, games are kept in Postgres. If it can't be reached, starting fails: quietly falling back
+// to memory would lose games. Without it, games are kept in memory and gone when the server stops.
+const databaseUrl = process.env.DATABASE_URL;
+const store = databaseUrl ? await PostgresStore.open({ pool: { connectionString: databaseUrl }, logger }) : undefined;
 
-// No-op with an empty MemoryStore, but required once games are restored from a snapshot or a DB.
+const { server, manager } = buildServer({ logger, store });
+
+// The database may hold games from before a restart, whose deadlines may even have passed meanwhile.
 await manager.restoreTimers();
 
 server.listen(port, () => {
+  const { port: actualPort } = server.address() as AddressInfo; // PORT=0 picks a free one
   logger.info(
-    { port, gameTypes: manager.registry.list().map((g) => g.type) },
-    `Game server listening on http://localhost:${port}`,
+    {
+      port: actualPort,
+      store: store ? 'postgres' : 'memory',
+      gameTypes: manager.registry.list().map((g) => g.type),
+    },
+    `Game server listening on http://localhost:${actualPort}`,
   );
 });
 
+let closing = false;
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.on(signal, () => {
+    if (closing) return; // Ctrl-C can arrive twice: from the terminal, and passed on by pnpm
+    closing = true;
     logger.info({ signal }, 'shutting down');
     manager.close();
-    server.close();
+    server.close(() => void store?.close());
     server.closeAllConnections();
   });
 }
