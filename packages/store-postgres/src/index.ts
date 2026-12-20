@@ -60,7 +60,7 @@ export class PostgresStore implements GameStore {
   }
 
   async get(id: string): Promise<GameRecord | undefined> {
-    if (id.includes('\0')) return undefined; // Postgres text can't hold it, so the query would fail
+    if (id.includes('\0')) return undefined; // no game has such an id, and Postgres would reject the query
     const { rows } = await this.#pool.query<{ record: GameRecord }>('select record from games where id = $1', [id]);
     return rows[0]?.record;
   }
