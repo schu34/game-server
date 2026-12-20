@@ -78,14 +78,13 @@ export class PostgresStore implements GameStore {
     for (;;) {
       const record = await this.get(id);
       if (!record) throw new GameError(ErrorCode.NOT_FOUND, 'Game not found');
-      const { version } = record; // read first: `fn` may change the record in place
       const { next, result } = fn(record);
       if (!next) return result;
 
-      assertValidUpdate(id, version, next);
+      assertValidUpdate(id, record.version, next);
       const { rowCount } = await this.#pool.query(
         'update games set version = $3, record = $4 where id = $1 and version = $2',
-        [id, version, next.version, JSON.stringify(next)],
+        [id, record.version, next.version, JSON.stringify(next)],
       );
       if (rowCount === 1) return result;
     }

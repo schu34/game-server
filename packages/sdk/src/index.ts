@@ -9,8 +9,9 @@
  * check them against `Json`.
  */
 
-export type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
-export type JsonObject = { [key: string]: Json };
+/** Any JSON value. Read-only, so code that handles a value of unknown shape can't change it by accident. */
+export type Json = null | boolean | number | string | readonly Json[] | JsonObject;
+export type JsonObject = { readonly [key: string]: Json };
 
 export type PlayerId = string;
 
@@ -22,7 +23,7 @@ export const err = (error: string): { ok: false; error: string } => ({ ok: false
 export const noConfig = (input: unknown): Result<null> =>
   input === undefined || input === null ? ok(null) : err('This game takes no config');
 
-export type Outcome = { winners: PlayerId[] } | { draw: true };
+export type Outcome = { readonly winners: readonly PlayerId[] } | { readonly draw: true };
 
 export type SetupContext<TConfig> = {
   /** Players in join order. */

@@ -58,7 +58,8 @@ weaken a failing test to get there; fix the cause, or say plainly that you could
   `#update` sets `version` and `updatedAt`; every saved change must increase `version`, because a store
   may use it as its compare-and-set token.
 - **Update callbacks are synchronous and have no side effects.** A store may run one several times and
-  keep only the last run. Load and validate inside the callback, never before it. Log, count, emit and
+  keep only the last run. They can't edit the record they are given, which is read-only: return a new
+  one. Load and validate inside the callback, never before it. Log, count, emit and
   arm timers only after `#update` resolves.
 - **Saved changes can be reported out of order.** Anything that runs after `#update` must cope with a
   newer change having got there first. `#schedule` ignores a record older than the one its timer came
