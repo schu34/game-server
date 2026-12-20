@@ -133,7 +133,7 @@ per process: a server isn't told about changes that another process makes to a s
 use it yet. To use it in a server of your own:
 
 ```ts
-const store = new PostgresStore({ pool: { connectionString: process.env.DATABASE_URL }, logger });
+const store = new PostgresStore({ poolConfig: { connectionString: process.env.DATABASE_URL }, logger });
 const { server, manager } = createGameServer({ registry, store, logger });
 await manager.init();
 // on shutdown, after closing the server: await store.close();

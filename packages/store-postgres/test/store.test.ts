@@ -28,8 +28,8 @@ function testPostgresStore(connectionString: string): void {
 
   /** A store with its own connections, like a separate server has. */
   async function open(config: PoolConfig = {}): Promise<PostgresStore> {
-    const pool = { connectionString, options: `-c search_path=${schema}`, ...config };
-    const store = new PostgresStore({ pool, logger });
+    const poolConfig = { connectionString, options: `-c search_path=${schema}`, ...config };
+    const store = new PostgresStore({ poolConfig, logger });
     opened.push(store);
     await store.init();
     return store;
@@ -53,7 +53,10 @@ function testPostgresStore(connectionString: string): void {
   describe('PostgresStore', () => {
     it('keeps games when the server restarts', async () => {
       const record = newRecord();
-      const first = new PostgresStore({ pool: { connectionString, options: `-c search_path=${schema}` }, logger });
+      const first = new PostgresStore({
+        poolConfig: { connectionString, options: `-c search_path=${schema}` },
+        logger,
+      });
       await first.init();
       await first.create(record);
       await first.close();
@@ -108,8 +111,8 @@ function testPostgresStore(connectionString: string): void {
     });
 
     it('init rejects when it cannot connect', async () => {
-      const pool = { connectionString: 'postgres://postgres@127.0.0.1:1/none' };
-      const unreachable = new PostgresStore({ pool, logger });
+      const poolConfig = { connectionString: 'postgres://postgres@127.0.0.1:1/none' };
+      const unreachable = new PostgresStore({ poolConfig, logger });
       await assert.rejects(unreachable.init(), /ECONNREFUSED/);
       await unreachable.close();
     });

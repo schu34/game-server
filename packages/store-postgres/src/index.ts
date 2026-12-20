@@ -11,7 +11,7 @@ import { Pool, type PoolConfig } from 'pg';
 
 export type PostgresStoreOptions = {
   /** Connection settings, usually just `connectionString`. Passed to `pg`'s `Pool`. */
-  pool: PoolConfig;
+  poolConfig: PoolConfig;
   /** Told when an idle connection breaks (e.g. the database restarted). The pool replaces it by itself. */
   logger: Logger;
 };
@@ -42,9 +42,9 @@ export class PostgresStore implements GameStore {
   readonly #pool: Pool;
 
   /** Doesn't connect yet: the first query does, normally `init`'s. Call `close()` when done. */
-  constructor({ pool, logger }: PostgresStoreOptions) {
+  constructor({ poolConfig, logger }: PostgresStoreOptions) {
     // By default `pg` waits forever for a connection, so requests would hang while the database is down.
-    this.#pool = new Pool({ connectionTimeoutMillis: 10_000, ...pool });
+    this.#pool = new Pool({ connectionTimeoutMillis: 10_000, ...poolConfig });
     // Without a listener, a broken idle connection would crash the process.
     this.#pool.on('error', (err) => logger.warn({ err }, 'idle database connection failed'));
   }
