@@ -1,8 +1,8 @@
 import type { AddressInfo } from 'node:net';
-import { PostgresStore } from '@gs/store-postgres';
 import { pino } from 'pino';
 import pretty from 'pino-pretty';
 import { buildServer } from './app.ts';
+import { createStore } from './store.ts';
 
 const port = Number(process.env.PORT ?? 3000);
 
@@ -10,11 +10,7 @@ const port = Number(process.env.PORT ?? 3000);
 const level = process.env.LOG_LEVEL ?? 'info';
 const logger = process.stdout.isTTY ? pino({ level }, pretty({ translateTime: 'HH:MM:ss.l' })) : pino({ level });
 
-// With DATABASE_URL, games are kept in Postgres. If it can't be reached, `init` below fails: quietly falling back
-// to memory would lose games. Without it, games are kept in memory and gone when the server stops.
-const databaseUrl = process.env.DATABASE_URL;
-const store = databaseUrl ? new PostgresStore({ poolConfig: { connectionString: databaseUrl }, logger }) : undefined;
-
+const { type: storeType, store, close: closeStore } = createStore(process.env, logger);
 const { server, manager } = buildServer({ logger, store });
 
 // Connects to the database, which may hold games from before a restart, with deadlines that passed meanwhile.
@@ -25,7 +21,7 @@ server.listen(port, () => {
   logger.info(
     {
       port: actualPort,
-      store: store ? 'postgres' : 'memory',
+      store: storeType,
       gameTypes: manager.registry.list().map((g) => g.type),
     },
     `Game server listening on http://localhost:${actualPort}`,
@@ -39,7 +35,7 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
     closing = true;
     logger.info({ signal }, 'shutting down');
     manager.close();
-    server.close(() => void store?.close());
+    server.close(() => void closeStore());
     server.closeAllConnections();
   });
 }

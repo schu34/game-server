@@ -33,7 +33,7 @@ function testRestarts(testUrl: string): void {
   const children: ChildProcess[] = [];
 
   function run(databaseUrl: string): ChildProcess {
-    const env = { ...process.env, DATABASE_URL: databaseUrl, PORT: '0', LOG_LEVEL: 'info' };
+    const env = { ...process.env, STORE: 'postgres', DATABASE_URL: databaseUrl, PORT: '0', LOG_LEVEL: 'info' };
     const child = spawn(process.execPath, [MAIN], { env, stdio: ['ignore', 'pipe', 'ignore'] });
     children.push(child);
     return child;
@@ -102,10 +102,13 @@ function testRestarts(testUrl: string): void {
       await stop(second.child);
     });
 
-    it('refuses to start without its database', async () => {
-      const child = run('postgres://postgres@127.0.0.1:1/none');
-      const [code] = (await once(child, 'exit')) as [number | null];
-      assert.equal(code, 1);
+    it('refuses to start without its database, or with a wrong password', async () => {
+      const wrongPassword = new URL(databaseUrl);
+      wrongPassword.password = 'wrong';
+      for (const url of ['postgres://postgres@127.0.0.1:1/none', wrongPassword.href]) {
+        const [code] = (await once(run(url), 'exit')) as [number | null];
+        assert.equal(code, 1);
+      }
     });
   });
 }

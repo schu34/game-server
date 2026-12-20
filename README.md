@@ -129,12 +129,13 @@ The store also provides the concurrency control, so the manager takes no locks:
 Deadline timers, change events, logs and counters run after the save, once per saved change. They are still
 per process: a server isn't told about changes that another process makes to a shared store.
 
-`PostgresStore` keeps one row per game in a `games` table, which it creates if needed. The dev server uses it
-when `DATABASE_URL` is set, and won't start if it can't connect. Without it, games are kept in memory:
+`PostgresStore` keeps one row per game in a `games` table, which it creates if needed. The dev server picks
+its store from the `STORE` variable: `memory` (the default) or `postgres`, which also needs `DATABASE_URL`. It
+won't start if those are wrong or it can't connect, rather than fall back to memory and lose games:
 
 ```
 pnpm run db:up
-DATABASE_URL=postgres://postgres:postgres@localhost:5432/games pnpm run dev
+STORE=postgres DATABASE_URL=postgres://postgres:postgres@localhost:5432/games pnpm run dev
 ```
 
 To use it in a server of your own:
