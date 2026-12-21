@@ -12,6 +12,8 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { GameServer } from '@gs/client';
 import type { TicTacToeMove, TicTacToeState } from '@gs/game-tic-tac-toe';
+import type { TwoThirdsGame } from '@gs/game-two-thirds';
+import type { Json, SimultaneousView } from '@gs/sdk';
 import { Client } from 'pg';
 import { moveNow } from './move-now.ts';
 
@@ -102,6 +104,25 @@ function testRestarts(testUrl: string): void {
       const game = second.games.spectate(id);
       while ((await game.get())!.status !== 'finished') await sleep(10); // the suite's timeout ends a failing wait
       await stop(second.child);
+    });
+
+    it('accepts decisions made at the same time through different servers', async () => {
+      const servers = [await start(), await start()];
+      const { id } = await servers[0]!.games.create('two-thirds', { rounds: 1 });
+      const players = [];
+      for (let i = 0; i < 4; i++) {
+        const { seat } = await servers[0]!.games.join(id, `Player ${i + 1}`);
+        players.push(servers[i % 2]!.games.session<Json, { guess: number }>(id, seat));
+      }
+      const seen = await players[0]!.start();
+      assert.ok(seen.status === 'active');
+      await Promise.all(players.map((player, i) => player.move({ guess: 10 + i }, seen.phase)));
+
+      const end = (await players[0]!.get())!;
+      assert.ok(end.status === 'finished');
+      const { game } = end.state as SimultaneousView<number> & { game: TwoThirdsGame };
+      assert.deepEqual(game.history[0]!.guesses, { p1: 10, p2: 11, p3: 12, p4: 13 });
+      for (const { child } of servers) await stop(child);
     });
 
     it('refuses to start without its database, or with a wrong password', async () => {

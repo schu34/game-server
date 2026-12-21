@@ -64,6 +64,19 @@ async function newGame(playerCount: number, config: Json) {
 }
 
 describe('two-thirds end to end (simultaneous decisions over HTTP + SSE)', () => {
+  it('accepts every decision when all players choose from the same view', async () => {
+    const { players } = await newGame(5, { rounds: 3 });
+    for (const round of [1, 2, 3]) {
+      const seen = (await players[0]!.get())!;
+      assert.ok(seen.status === 'active');
+      // Not moveNow: it looks again before each move, so it would hide players blocking each other.
+      await Promise.all(players.map((player, i) => player.move({ guess: round * 10 + i }, seen.phase)));
+      const { guesses } = sim((await players[0]!.get())!).game.history.at(-1)!;
+      assert.deepEqual(guesses, Object.fromEntries(players.map((_, i) => [`p${i + 1}`, round * 10 + i])));
+    }
+    assert.equal((await players[0]!.get())!.status, 'finished');
+  });
+
   it('collects decisions in any order, keeps them hidden, and resolves when all are in', async (t) => {
     const { id, players } = await newGame(5, { rounds: 2 });
     const [p1, p2, p3, p4, p5] = players as [Player, Player, Player, Player, Player];
