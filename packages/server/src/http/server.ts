@@ -210,12 +210,12 @@ export function createGameApp(
   app.post('/games/:id/moves', async (c) => {
     const body = await jsonObject(c);
     if (!('move' in body)) throw new GameError(ErrorCode.INVALID_REQUEST, '"move" is required');
-    const { expectedVersion } = body;
-    if (expectedVersion !== undefined && !Number.isInteger(expectedVersion)) {
-      throw new GameError(ErrorCode.INVALID_REQUEST, '"expectedVersion" must be an integer');
+    const { move, expectedPhase } = body;
+    if (!Number.isInteger(expectedPhase)) {
+      const message = '"expectedPhase" is required: the integer `phase` of the game view the move was chosen from';
+      throw new GameError(ErrorCode.INVALID_REQUEST, message);
     }
-    const moveOptions = expectedVersion === undefined ? {} : { expectedVersion: expectedVersion as number };
-    return c.json(await manager.move(c.req.param('id'), bearer(c), body.move, moveOptions));
+    return c.json(await manager.move(c.req.param('id'), bearer(c), move, expectedPhase as number));
   });
 
   app.get('/games/:id/events', (c) => streamEvents(c, manager, heartbeatMs, logger, metrics));

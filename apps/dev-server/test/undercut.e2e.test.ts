@@ -5,6 +5,7 @@ import type { GameView, Json, SimultaneousView } from '@gs/sdk';
 import { GameClientError, GameServer, type PlayerSession } from '@gs/client';
 import type { Decision, UndercutGame } from '@gs/game-undercut';
 import { buildServer } from '../src/app.ts';
+import { moveNow } from './move-now.ts';
 
 const { server, manager } = buildServer();
 let base = '';
@@ -69,12 +70,12 @@ describe('undercut end to end (two-step simultaneous rounds over HTTP + SSE)', (
     t.after(() => spectator.close()); // even if the test fails: an open stream would keep the run from ending
 
     // Round 1, pick step: p1's pick stays hidden from the others until everyone has picked.
-    await rejects(p1.move({ pick: [1, 1] }), 400);
-    await p1.move({ pick: [1, 8] });
+    await rejects(moveNow(p1, { pick: [1, 1] }), 400);
+    await moveNow(p1, { pick: [1, 8] });
     assert.deepEqual(sim((await p1.get())!).yourDecision, { pick: [1, 8] });
     assert.equal(sim((await p2.get())!).yourDecision, null);
-    await p2.move({ pick: [7, 8] });
-    await p3.move({ pick: [7, 8] });
+    await moveNow(p2, { pick: [7, 8] });
+    await moveNow(p3, { pick: [7, 8] });
 
     const revealed = await spectator.until((g) => sim(g).game.step === 'play');
     assert.deepEqual(sim(revealed).game.pairs, { p1: [1, 8], p2: [7, 8], p3: [7, 8] });
@@ -83,21 +84,21 @@ describe('undercut end to end (two-step simultaneous rounds over HTTP + SSE)', (
     }
 
     // Play step: only a revealed card can be played. p2 and p3 match, so p1's 1 wins.
-    await rejects(p1.move({ play: 2 }), 400);
-    await p1.move({ play: 1 });
-    await p2.move({ play: 8 });
-    await p3.move({ play: 8 });
+    await rejects(moveNow(p1, { play: 2 }), 400);
+    await moveNow(p1, { play: 1 });
+    await moveNow(p2, { play: 8 });
+    await moveNow(p3, { play: 8 });
     const afterRound1 = await spectator.until((g) => sim(g).game.round === 2);
     assert.equal(sim(afterRound1).game.history[0]!.winner, 'p1');
 
     // Rounds 2-6: p1 keeps undercutting while p2 and p3 keep matching each other.
     for (let r = 2; r <= 6; r++) {
-      await p1.move({ pick: [r, 8] });
-      await p2.move({ pick: [1, 9 - r] });
-      await p3.move({ pick: [1, 9 - r] });
-      await p1.move({ play: r });
-      await p2.move({ play: 9 - r });
-      await p3.move({ play: 9 - r });
+      await moveNow(p1, { pick: [r, 8] });
+      await moveNow(p2, { pick: [1, 9 - r] });
+      await moveNow(p3, { pick: [1, 9 - r] });
+      await moveNow(p1, { play: r });
+      await moveNow(p2, { play: 9 - r });
+      await moveNow(p3, { play: 9 - r });
     }
 
     const final = await spectator.until((g) => g.status === 'finished');
@@ -113,11 +114,11 @@ describe('undercut end to end (two-step simultaneous rounds over HTTP + SSE)', (
     const spectator = await spectate(id);
     t.after(() => spectator.close()); // even if the test fails: an open stream would keep the run from ending
 
-    await players[0]!.move({ pick: [1, 2] });
+    await moveNow(players[0]!, { pick: [1, 2] });
     const revealed = await spectator.until((g) => sim(g).game.step === 'play');
     assert.deepEqual(sim(revealed).game.pairs, { p1: [1, 2], p2: [7, 8], p3: [7, 8] });
 
-    await players[0]!.move({ play: 1 });
+    await moveNow(players[0]!, { play: 1 });
     const scored = await spectator.until((g) => sim(g).game.history.length === 1);
     const [result] = sim(scored).game.history;
     assert.deepEqual(result!.played, { p1: 1, p2: 8, p3: 8 });

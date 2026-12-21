@@ -73,6 +73,12 @@ async function newCounterGame() {
   return { id, ann, ben, created };
 }
 
+/** Make a move as a player who has just looked at the game. */
+async function moveNow(id: string, key: string, move: unknown) {
+  const { phase } = (await call('GET', `/games/${id}`)).body;
+  return call('POST', `/games/${id}/moves`, { body: { move, expectedPhase: phase }, key });
+}
+
 describe('HTTP API', () => {
   it('lists game types', async () => {
     const { status, body } = await call('GET', '/game-types');
@@ -89,27 +95,36 @@ describe('HTTP API', () => {
     assert.match(ann.key, /^[\w-]{43}$/);
 
     assert.equal((await call('POST', `/games/${id}/start`)).status, 401);
-    assert.equal((await call('POST', `/games/${id}/start`, { key: ann.key })).status, 200);
+    const started = await call('POST', `/games/${id}/start`, { key: ann.key });
+    assert.equal(started.status, 200);
+    const expectedPhase = started.body.phase as number;
 
-    assert.equal((await call('POST', `/games/${id}/moves`, { body: { move: { add: 1 } } })).status, 401);
-    assert.equal((await call('POST', `/games/${id}/moves`, { body: { move: { add: 1 } }, key: 'wrong' })).status, 401);
-    assert.equal((await call('POST', `/games/${id}/moves`, { body: { move: { add: 1 } }, key: ben.key })).status, 403);
-    const invalid = await call('POST', `/games/${id}/moves`, { body: { move: { add: 9 } }, key: ann.key });
+    const anonymous = await call('POST', `/games/${id}/moves`, { body: { move: { add: 1 }, expectedPhase } });
+    assert.equal(anonymous.status, 401);
+    assert.equal((await moveNow(id, 'wrong', { add: 1 })).status, 401);
+    assert.equal((await moveNow(id, ben.key, { add: 1 })).status, 403);
+    const invalid = await moveNow(id, ann.key, { add: 9 });
     assert.equal(invalid.status, 400);
     assert.equal(invalid.body.error.code, ErrorCode.INVALID_MOVE);
 
+    for (const phase of [undefined, null, String(expectedPhase), expectedPhase + 0.5]) {
+      const body = { move: { add: 1 }, expectedPhase: phase };
+      const unclear = await call('POST', `/games/${id}/moves`, { body, key: ann.key });
+      assert.equal(unclear.status, 400);
+      assert.match(unclear.body.error.message, /"expectedPhase" is required/);
+    }
     const stale = await call('POST', `/games/${id}/moves`, {
-      body: { move: { add: 1 }, expectedVersion: 0 },
+      body: { move: { add: 1 }, expectedPhase: expectedPhase - 1 },
       key: ann.key,
     });
     assert.equal(stale.status, 409);
 
-    await call('POST', `/games/${id}/moves`, { body: { move: { add: 3 } }, key: ann.key });
-    const win = await call('POST', `/games/${id}/moves`, { body: { move: { add: 2 } }, key: ben.key });
+    await moveNow(id, ann.key, { add: 3 });
+    const win = await moveNow(id, ben.key, { add: 2 });
     assert.equal(win.status, 200);
     assert.equal(win.body.status, 'finished');
     assert.deepEqual(win.body.outcome, { winners: ['p2'] });
-    assert.equal((await call('POST', `/games/${id}/moves`, { body: { move: { add: 1 } }, key: ann.key })).status, 409);
+    assert.equal((await moveNow(id, ann.key, { add: 1 })).status, 409);
   });
 
   it('GET supports ?since= for cheap polling', async () => {
@@ -125,7 +140,7 @@ describe('HTTP API', () => {
   it('never exposes key hashes, seeds or the move log', async () => {
     const { id, ann } = await newCounterGame();
     await call('POST', `/games/${id}/start`, { key: ann.key });
-    await call('POST', `/games/${id}/moves`, { body: { move: { add: 1 } }, key: ann.key });
+    await moveNow(id, ann.key, { add: 1 });
     const { body } = await call('GET', `/games/${id}`, { key: ann.key });
     const text = JSON.stringify(body);
     for (const secret of ['keyHash', 'seed', 'moves']) assert.ok(!text.includes(secret), `leaked ${secret}`);
@@ -184,7 +199,7 @@ describe('SSE', () => {
     assert.equal((await annStream.next()).data.you, 'p1');
     assert.equal((await benStream.next()).data.you, 'p2');
 
-    await call('POST', `/games/${created.id}/moves`, { body: { move: { pick: 8 } }, key: ann.key });
+    await moveNow(created.id, ann.key, { pick: 8 });
     const annView = (await annStream.next()).data;
     const benView = (await benStream.next()).data;
     assert.equal(annView.status, 'active');
@@ -210,13 +225,13 @@ describe('SSE', () => {
 
     const stream = await openStream(`/games/${created.id}/events`);
     await stream.next(); // current state
-    await call('POST', `/games/${created.id}/moves`, { body: { move: { pick: 8 } }, key: ann.key });
+    await moveNow(created.id, ann.key, { pick: 8 });
     const pending = await stream.next();
     assert.equal(pending.data.status, 'active');
     assert.deepEqual((pending.data.state as SecretPickState).pending, { p1: null });
     assert.ok(!JSON.stringify(pending.data.state).includes('8'), 'pick leaked over SSE');
 
-    await call('POST', `/games/${created.id}/moves`, { body: { move: { pick: 3 } }, key: ben.key });
+    await moveNow(created.id, ben.key, { pick: 3 });
     const resolved = await stream.next();
     assert.equal(resolved.data.status, 'finished');
     assert.deepEqual((resolved.data.state as SecretPickState).history, [{ p1: 8, p2: 3 }]);
@@ -227,16 +242,17 @@ describe('SSE', () => {
 describe('logging', () => {
   it('logs each request with its route pattern, game, status and error code, but never keys or bodies', async () => {
     const { id, ann, ben } = await newCounterGame();
-    await call('POST', `/games/${id}/start`, { key: ann.key });
+    const { phase } = (await call('POST', `/games/${id}/start`, { key: ann.key })).body;
     entries.length = 0;
 
     const ok = await fetch(`${base}/games/${id}/moves`, {
       method: 'POST',
       headers: { authorization: `Bearer ${ann.key}`, 'content-type': 'application/json' },
-      body: JSON.stringify({ move: { add: 3, note: 'not part of the move' } }),
+      body: JSON.stringify({ move: { add: 3, note: 'not part of the move' }, expectedPhase: phase }),
     });
-    await ok.json();
-    await call('POST', `/games/${id}/moves`, { body: { move: { add: 1 } }, key: ann.key }); // Ben's turn: 403
+    const { phase: next } = (await ok.json()) as { phase: number };
+    const outOfTurn = { move: { add: 1 }, expectedPhase: next };
+    await call('POST', `/games/${id}/moves`, { body: outOfTurn, key: ann.key }); // Ben's turn: 403
 
     const requests = entries.filter((e) => e.msg === 'request' || e.msg === 'request rejected');
     assert.deepEqual(
@@ -311,10 +327,7 @@ describe('logging', () => {
     entries.length = 0;
     await call('POST', `/games/${id}/start`, { key: ann.key });
     for (let i = 0; i < 20; i++) {
-      const { body } = await call('POST', `/games/${id}/moves`, {
-        body: { move: { add: 3 } },
-        key: i % 2 ? ben.key : ann.key,
-      });
+      const { body } = await moveNow(id, i % 2 ? ben.key : ann.key, { add: 3 });
       if (body.status === 'finished') break;
     }
     const lifecycle = entries.filter((e) => e.level === LEVEL.info && e.gameId === id).map((e) => e.msg);
@@ -353,12 +366,13 @@ describe('the stats line', () => {
     const { id } = await other.create('counter', { target: 1 });
     const ann = await other.join(id, 'Ann');
     await other.join(id, 'Ben');
-    await other.start(id, ann.key);
+    const started = await other.start(id, ann.key);
+    assert.ok(started.status === 'active');
 
     const { logger, entries } = captureLogger();
     const { server, manager } = createGameServer({ registry, store, logger, statsIntervalMs: 1000 });
     t.after(() => server.close());
-    const end = await manager.move(id, ann.key, { add: 1 });
+    const end = await manager.move(id, ann.key, { add: 1 }, started.phase);
     assert.equal(end.status, 'finished');
     t.mock.timers.tick(1000);
 

@@ -5,6 +5,7 @@ import { GameError, GameManager, GameRegistry, MemoryStore, type GameStore, type
 import { CasStore } from './fixtures/cas-store.ts';
 import { counterGame, secretPickGame, type CounterState } from './fixtures/games.ts';
 import { captureLogger, LEVEL } from './fixtures/logger.ts';
+import { moveNow } from './fixtures/move-now.ts';
 
 const T0 = 1_000_000;
 
@@ -90,7 +91,7 @@ describe('deadlines (timing primitives)', () => {
     const { id, ann } = await timedGame(manager);
 
     await advance(600);
-    await manager.move(id, ann.key, { add: 1 }); // p2's turn now, deadline T0+1600
+    await moveNow(manager, id, ann.key, { add: 1 }); // p2's turn now, deadline T0+1600
     await advance(600); // past the ORIGINAL deadline
     assert.deepEqual(await turnOf(manager, id), ['p2']);
     await advance(400);
@@ -110,7 +111,7 @@ describe('deadlines (timing primitives)', () => {
     const timed = await timedGame(manager);
     for (let i = 0; i < 4; i++) {
       const [active] = await turnOf(manager, timed.id);
-      await manager.move(timed.id, active === 'p1' ? timed.ann.key : timed.ben.key, { add: 3 });
+      await moveNow(manager, timed.id, active === 'p1' ? timed.ann.key : timed.ben.key, { add: 3 });
     }
     const finished = await manager.get(timed.id);
     assert.equal(finished.status, 'finished');
@@ -216,7 +217,7 @@ describe('deadlines (timing primitives)', () => {
         const store = new MemoryStore();
         const { manager, id, ann } = await start(invalid, { store });
         const before = await store.get(id);
-        await assert.rejects(manager.move(id, ann.key, { add: 1 }), {
+        await assert.rejects(moveNow(manager, id, ann.key, { add: 1 }), {
           name: 'TypeError',
           message: `counter.deadline returned ${String(invalid)}, which is not a finite number or null`,
         });
@@ -242,7 +243,7 @@ describe('deadlines (timing primitives)', () => {
     it('accepts a fraction of a millisecond', async (t) => {
       useFakeTime(t);
       const { manager, id, ann } = await start(T0 + 1000.5, { store: new MemoryStore() });
-      assert.equal((await manager.move(id, ann.key, { add: 1 })).deadline, T0 + 1000.5);
+      assert.equal((await moveNow(manager, id, ann.key, { add: 1 })).deadline, T0 + 1000.5);
       manager.close();
     });
   });
@@ -367,6 +368,21 @@ describe('deadlines (timing primitives)', () => {
     after.close();
   });
 
+  it('a move chosen before the deadline is rejected after a timer has applied it', async (t) => {
+    const advance = useFakeTime(t);
+    const manager = new GameManager({ registry: new GameRegistry().register(counterGame) });
+    const { id, ann } = await timedGame(manager);
+    const seen = await manager.get(id);
+    assert.ok(seen.status === 'active');
+    await advance(1000); // Ann's turn is skipped...
+    await advance(1000); // ...then Ben's, so it's Ann's turn again
+    const now = await manager.get(id);
+    assert.deepEqual(now.activePlayers, ['p1']);
+    await assert.rejects(manager.move(id, ann.key, { add: 1 }, seen.phase), { code: ErrorCode.CONFLICT });
+    assert.deepEqual(await manager.get(id), now);
+    manager.close();
+  });
+
   describe('a move after the deadline, before any timer acted on it', () => {
     /** Time moves on without timers firing, as when the server that had the timer is gone. */
     function lateClock() {
@@ -384,12 +400,12 @@ describe('deadlines (timing primitives)', () => {
       const before = await manager.get(id);
 
       clock.set(59_999);
-      await assert.rejects(manager.move(id, 'wrong key', { add: 1 }), { code: ErrorCode.UNAUTHORIZED });
+      await assert.rejects(moveNow(manager, id, 'wrong key', { add: 1 }), { code: ErrorCode.UNAUTHORIZED });
       clock.set(60_000);
-      await assert.rejects(manager.move(id, 'wrong key', { add: 1 }), { code: ErrorCode.UNAUTHORIZED });
+      await assert.rejects(moveNow(manager, id, 'wrong key', { add: 1 }), { code: ErrorCode.UNAUTHORIZED });
       assert.equal((await manager.get(id)).version, before.version); // only a player's move applies it
 
-      await assert.rejects(manager.move(id, ann.key, { add: 1 }), isLate);
+      await assert.rejects(moveNow(manager, id, ann.key, { add: 1 }), isLate);
       const after = await manager.get(id);
       assert.equal(after.version, before.version + 1);
       assert.deepEqual(after.activePlayers, ['p2']);
@@ -399,7 +415,7 @@ describe('deadlines (timing primitives)', () => {
       assert.equal(manager.counters.deadlines, 1);
       assert.equal(manager.counters.moves, 0);
 
-      await manager.move(id, ben.key, { add: 1 }); // the game goes on
+      await moveNow(manager, id, ben.key, { add: 1 }); // the game goes on
       manager.close();
     });
 
@@ -408,7 +424,7 @@ describe('deadlines (timing primitives)', () => {
       const manager = new GameManager({ registry: new GameRegistry().register(counterGame), now: clock.now });
       const { id, ann } = await timedGame(manager, 60_000);
       clock.set(59_999);
-      assert.equal((await manager.move(id, ann.key, { add: 1 })).activePlayers[0], 'p2');
+      assert.equal((await moveNow(manager, id, ann.key, { add: 1 })).activePlayers[0], 'p2');
       manager.close();
     });
 
@@ -429,9 +445,9 @@ describe('deadlines (timing primitives)', () => {
       const { id } = await manager.create('guess');
       const ann = await manager.join(id, 'Ann');
       const ben = await manager.join(id, 'Ben');
-      await manager.move(id, ann.key, 1);
+      await moveNow(manager, id, ann.key, 1);
       clock.set(60_001);
-      await assert.rejects(manager.move(id, ben.key, 2), isLate);
+      await assert.rejects(moveNow(manager, id, ben.key, 2), isLate);
       const game = await manager.get(id);
       assert.ok(game.status === 'active');
       assert.deepEqual(game.state, {

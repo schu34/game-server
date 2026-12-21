@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { GameServer } from '@gs/client';
 import type { TicTacToeMove, TicTacToeState } from '@gs/game-tic-tac-toe';
 import { Client } from 'pg';
+import { moveNow } from './move-now.ts';
 
 const MAIN = fileURLToPath(new URL('../src/main.ts', import.meta.url));
 
@@ -73,8 +74,8 @@ function testRestarts(testUrl: string): void {
       const { id } = await first.games.create('tic-tac-toe');
       const x = await first.games.join<TicTacToeState, TicTacToeMove>(id, 'Xavier');
       const o = await first.games.join<TicTacToeState, TicTacToeMove>(id, 'Olive');
-      await x.move({ cell: 0 });
-      const before = await o.move({ cell: 3 });
+      await moveNow(x, { cell: 0 });
+      const before = await moveNow(o, { cell: 3 });
       await stop(first.child);
 
       const second = await start();
@@ -82,9 +83,9 @@ function testRestarts(testUrl: string): void {
       const o2 = second.games.session<TicTacToeState, TicTacToeMove>(id, o.seat);
       assert.ok(before.status === 'active');
       assert.deepEqual({ ...(await o2.get())!, now: before.now }, before); // the same, but read later
-      await x2.move({ cell: 1 });
-      await o2.move({ cell: 4 });
-      assert.equal((await x2.move({ cell: 2 })).status, 'finished');
+      await moveNow(x2, { cell: 1 });
+      await moveNow(o2, { cell: 4 });
+      assert.equal((await moveNow(x2, { cell: 2 })).status, 'finished');
       await stop(second.child);
     });
 

@@ -85,7 +85,7 @@ describe('blackjack end to end (private hands over HTTP + SSE)', () => {
         assert.ok(mine.status !== 'lobby');
         // Each player decides from their own view, which is all a real client has.
         const hand = mine.state.seats[turn]!.cards.map((card) => card!);
-        sent.push(await players[turn]!.move({ action: handValue(hand) < 17 ? 'hit' : 'stand' }));
+        sent.push(await players[turn]!.move({ action: handValue(hand) < 17 ? 'hit' : 'stand' }, mine.phase));
         game = await record();
       }
       for (const viewer of [ann, ben, spectator]) sent.push((await viewer.get())!);

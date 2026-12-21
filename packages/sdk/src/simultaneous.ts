@@ -131,6 +131,9 @@ export function defineSimultaneousGame<TState extends Json, TDecision extends Js
       return spec.allowRevision ? deciders(state) : undecided(state);
     },
 
+    // Not the version: that also changes with each decision, so players deciding together would conflict.
+    phase: (state) => state.round,
+
     outcome: (state) => spec.outcome(state.game),
 
     view(state, viewer): SimultaneousView<TDecision> {

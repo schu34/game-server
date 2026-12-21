@@ -59,6 +59,8 @@ A game is pure functions over JSON state (`GameDefinition<TState, TMove, TConfig
 - `view?(state, viewer)` → redacted state. **Required for any game with hidden information** (example: `games/blackjack`).
 - `parseConfig(input)` → validated config (`undefined` if none was sent); use `noConfig` if the game takes none
 - `deadline?(state)` / `onDeadline?(state, { now })` → timing primitives (below)
+- `phase?(state)` → which turn or round it is, so late moves can be refused (below); only needed if several players
+  can act at once
 
 Register the game in `apps/dev-server/src/app.ts`.
 
@@ -78,6 +80,18 @@ and `timeLimitMs` (see below). Clients see `{ round, decided, waitingOn, yourDec
 The engine has no special support for this; the helper produces an ordinary `GameDefinition`. You can still
 write a simultaneous game by hand (see `secretPickGame` in the server test fixtures).
 
+### Phases: which turn or round a move is for
+
+A move can reach the server after the game has moved on: the player's time ran out, or the last player's decision
+ended the round. It may still be legal, and would then count for a turn or round the player hadn't seen. So every
+started game's view has a `phase`, a number, and every move must send back the one from the view it was chosen
+from, as `expectedPhase`. If they differ, the move gets a 409.
+
+- By default the phase is the game's version, which changes with every move.
+- With `defineSimultaneousGame` it is the round, so that players deciding at the same time don't conflict.
+- A simultaneous game written by hand defines `phase(state)`. It must never return to an earlier value once moves made
+  for that one should no longer count, and it's public.
+
 ### Timing primitives
 
 Games never read clocks. The server passes `now` into `setup` and `applyMove`, and games store timestamps in state.
@@ -95,7 +109,7 @@ the source of truth.** In-process timers only make the server act on it promptly
   was set before a restart, or by another server that has since gone. If several servers act on the same
   deadline, only one takes effect. If `onDeadline` or the store fails, it is tried again, less and less often.
 - A move is checked against the saved deadline too. A player's move that arrives late is rejected with a 409, and
-  applies the deadline if nothing has yet, so it can't count for a later turn or round.
+  applies the deadline if nothing has yet. If something has, the move's `expectedPhase` no longer matches.
 
 Clients see the current deadline as `GameView.deadline`, in the server's time. For a countdown, don't compare it with
 the client's own clock, which may be wrong: a started view also has `now`, the server's time when it was made, so
@@ -107,19 +121,18 @@ whatever was submitted, and `resolve`'s `missing` lists who didn't decide, so ea
 
 Player keys are issued once at join time; send them as `Authorization: Bearer <key>`. Only the key's hash is stored.
 
-| Request                                            | Auth     |                                                                                                                    |
-| -------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------ |
-| `GET /game-types`                                  |          | registered games                                                                                                   |
-| `POST /games` `{type, config?}`                    |          | create (lobby)                                                                                                     |
-| `POST /games/:id/players` `{name}`                 |          | join → `{playerId, key, game}`; auto-starts when full                                                              |
-| `POST /games/:id/start`                            | key      | start early (≥ minPlayers)                                                                                         |
-| `GET /games/:id[?since=N]`                         | optional | game view; `{unchanged:true}` if version ≤ N                                                                       |
-| `POST /games/:id/moves` `{move, expectedVersion?}` | key      | submit a move                                                                                                      |
-| `GET /games/:id/events`                            | optional | SSE stream of game views: the player's with a key, else the spectator's (`id:` = version; honours `Last-Event-ID`) |
+| Request                                         | Auth     |                                                                                                                    |
+| ----------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------ |
+| `GET /game-types`                               |          | registered games                                                                                                   |
+| `POST /games` `{type, config?}`                 |          | create (lobby)                                                                                                     |
+| `POST /games/:id/players` `{name}`              |          | join → `{playerId, key, game}`; auto-starts when full                                                              |
+| `POST /games/:id/start`                         | key      | start early (≥ minPlayers)                                                                                         |
+| `GET /games/:id[?since=N]`                      | optional | game view; `{unchanged:true}` if version ≤ N                                                                       |
+| `POST /games/:id/moves` `{move, expectedPhase}` | key      | submit a move chosen from the view with that `phase`                                                               |
+| `GET /games/:id/events`                         | optional | SSE stream of game views: the player's with a key, else the spectator's (`id:` = version; honours `Last-Event-ID`) |
 
 Errors are `{error: {code, message}}`: 400 invalid request/move, 401 bad key, 403 not your turn, 404, 409 wrong
-status/version. Don't use `expectedVersion` in simultaneous-move games: players submitting at the same time would
-get 409s from each other.
+status, or the game has moved on since the move's `expectedPhase`.
 
 ## Storage
 

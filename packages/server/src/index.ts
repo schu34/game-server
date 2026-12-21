@@ -1,4 +1,4 @@
-export { GameManager, type GameCounters, type GameManagerOptions, type MoveOptions } from './core/manager.ts';
+export { GameManager, type GameCounters, type GameManagerOptions } from './core/manager.ts';
 export { GameRegistry, type AnyGameDefinition } from './core/registry.ts';
 export { assertValidUpdate, MemoryStore, type GameDeadline, type GameStore, type GameUpdate } from './core/store.ts';
 export { GameError } from './core/errors.ts';

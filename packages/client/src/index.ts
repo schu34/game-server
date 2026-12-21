@@ -4,7 +4,8 @@
  *   const server = new GameServer('http://localhost:3000');
  *   const { id } = await server.create('tic-tac-toe');
  *   const seat = await server.join<TicTacToeState, TicTacToeMove>(id, 'Ada');
- *   await seat.move({ cell: 4 });
+ *   const game = await seat.get();
+ *   if (game?.status === 'active') await seat.move({ cell: 4 }, game.phase);
  *
  * - `GameServer` has the calls that aren't about one game, and hands out the objects that are.
  * - `PlayerSession` is one player's seat in one game: it holds the key, so it can move, and it
@@ -216,8 +217,12 @@ export class PlayerSession<TState extends Json = Json, TMove extends Json = Json
     return this.request('POST', `${this.path}/start`, {});
   }
 
-  async move(move: TMove, options: { expectedVersion?: number } = {}): Promise<GameView<TState>> {
-    return this.request('POST', `${this.path}/moves`, { move, ...options });
+  /**
+   * `expectedPhase` is the `phase` of the view the player chose this move from, not of a newer one you may have
+   * received since. The server rejects the move (409) if the game has moved on.
+   */
+  async move(move: TMove, expectedPhase: number): Promise<GameView<TState>> {
+    return this.request('POST', `${this.path}/moves`, { move, expectedPhase });
   }
 }
 
