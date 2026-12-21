@@ -63,10 +63,11 @@ async function newGame(playerCount: number, config: Json) {
 }
 
 describe('two-thirds end to end (simultaneous decisions over HTTP + SSE)', () => {
-  it('collects decisions in any order, keeps them hidden, and resolves when all are in', async () => {
+  it('collects decisions in any order, keeps them hidden, and resolves when all are in', async (t) => {
     const { id, players } = await newGame(5, { rounds: 2 });
     const [p1, p2, p3, p4, p5] = players as [Player, Player, Player, Player, Player];
     const spectator = await spectate(id);
+    t.after(() => spectator.close()); // even if the test fails: an open stream would keep the run from ending
 
     const started = (await p1.get())!;
     assert.deepEqual(started.activePlayers, ['p1', 'p2', 'p3', 'p4', 'p5']);
@@ -116,13 +117,13 @@ describe('two-thirds end to end (simultaneous decisions over HTTP + SSE)', () =>
     const final = await spectator.until((g) => g.status === 'finished');
     assert.deepEqual(final.activePlayers, []);
     assert.ok(final.outcome && 'winners' in final.outcome);
-    spectator.close();
   });
 
-  it('a round timer resolves the round with whoever decided', async () => {
+  it('a round timer resolves the round with whoever decided', async (t) => {
     const roundTimeMs = 150;
     const { id, players } = await newGame(3, { rounds: 1, roundTimeMs });
     const spectator = await spectate(id);
+    t.after(() => spectator.close()); // even if the test fails: an open stream would keep the run from ending
 
     const started = (await players[0]!.get())!;
     assert.ok(started.deadline !== null && started.deadline > Date.now());
@@ -139,7 +140,6 @@ describe('two-thirds end to end (simultaneous decisions over HTTP + SSE)', () =>
     assert.deepEqual(final.outcome, { winners: ['p1'] });
     assert.equal(final.deadline, null);
     await rejects(players[2]!.move({ guess: 1 }), 409); // too late
-    spectator.close();
   });
 });
 

@@ -62,10 +62,11 @@ async function newGame(playerCount: number, config: Json) {
 }
 
 describe('undercut end to end (two-step simultaneous rounds over HTTP + SSE)', () => {
-  it('plays a one-cycle game: hidden picks, revealed pairs, a winner and eliminations', async () => {
+  it('plays a one-cycle game: hidden picks, revealed pairs, a winner and eliminations', async (t) => {
     const { id, players } = await newGame(3, { cycles: 1 });
     const [p1, p2, p3] = players as [Player, Player, Player];
     const spectator = await spectate(id);
+    t.after(() => spectator.close()); // even if the test fails: an open stream would keep the run from ending
 
     // Round 1, pick step: p1's pick stays hidden from the others until everyone has picked.
     await rejects(p1.move({ pick: [1, 1] }), 400);
@@ -105,12 +106,12 @@ describe('undercut end to end (two-step simultaneous rounds over HTTP + SSE)', (
     const seats = sim(final).game.seats;
     assert.deepEqual([seats.p1!.status, seats.p2!.status, seats.p3!.status], ['winner', 'eliminated', 'eliminated']);
     assert.equal(seats.p1!.tokens, 6);
-    spectator.close();
   });
 
-  it('a decision timer picks and plays for players who run out of time', async () => {
+  it('a decision timer picks and plays for players who run out of time', async (t) => {
     const { id, players } = await newGame(3, { cycles: 1, decisionTimeMs: 150 });
     const spectator = await spectate(id);
+    t.after(() => spectator.close()); // even if the test fails: an open stream would keep the run from ending
 
     await players[0]!.move({ pick: [1, 2] });
     const revealed = await spectator.until((g) => sim(g).game.step === 'play');
@@ -122,7 +123,6 @@ describe('undercut end to end (two-step simultaneous rounds over HTTP + SSE)', (
     assert.deepEqual(result!.played, { p1: 1, p2: 8, p3: 8 });
     assert.deepEqual(result!.autoPlayed, ['p2', 'p3']);
     assert.equal(result!.winner, 'p1');
-    spectator.close();
   });
 });
 
