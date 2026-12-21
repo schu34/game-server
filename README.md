@@ -97,7 +97,9 @@ the source of truth.** In-process timers only make the server act on it promptly
 - A move is checked against the saved deadline too. A player's move that arrives late is rejected with a 409, and
   applies the deadline if nothing has yet, so it can't count for a later turn or round.
 
-Clients see the current deadline as `GameView.deadline` for countdowns.
+Clients see the current deadline as `GameView.deadline`, in the server's time. For a countdown, don't compare it with
+the client's own clock, which may be wrong: a started view also has `now`, the server's time when it was made, so
+`deadline - now` is the time left when the view arrives (less the network delay).
 With `defineSimultaneousGame`, set `timeLimitMs(state)` instead: when it expires the round resolves with
 whatever was submitted, and `resolve`'s `missing` lists who didn't decide, so each game sets its own policy.
 

@@ -415,6 +415,7 @@ export class GameManager {
       status: record.status,
       activePlayers: record.status === 'active' ? definition.activePlayers(state) : [],
       deadline: record.deadline,
+      now: this.#now().getTime(),
       state: definition.view ? definition.view(state, viewer) : state,
     };
   }

@@ -80,7 +80,8 @@ function testRestarts(testUrl: string): void {
       const second = await start();
       const x2 = second.games.session<TicTacToeState, TicTacToeMove>(id, x.seat);
       const o2 = second.games.session<TicTacToeState, TicTacToeMove>(id, o.seat);
-      assert.deepEqual(await o2.get(), before);
+      assert.ok(before.status === 'active');
+      assert.deepEqual({ ...(await o2.get())!, now: before.now }, before); // the same, but read later
       await x2.move({ cell: 1 });
       await o2.move({ cell: 4 });
       assert.equal((await x2.move({ cell: 2 })).status, 'finished');

@@ -121,7 +121,7 @@ function GameScreen({ gameId }: { gameId: string }) {
       <p className="status" role="status">
         {statusLine(view, state)}
       </p>
-      <Countdown deadline={view.deadline} />
+      <Countdown deadline={game.deadline} />
 
       {state && (
         <Board board={state.board} enabled={myTurn && !game.pending} onPlay={(cell) => void game.move({ cell })} />

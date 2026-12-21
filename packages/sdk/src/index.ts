@@ -138,7 +138,7 @@ type GameViewBase = {
   version: number;
   players: PublicPlayer[];
   activePlayers: PlayerId[];
-  /** When the game's current deadline expires (epoch ms), if it has one. For countdowns. */
+  /** When the game's current deadline expires (epoch ms, server time), if it has one. For countdowns, use it with `now`. */
   deadline: number | null;
   outcome: Outcome | null;
   /** The player this view was rendered for, or null for spectators. */
@@ -154,6 +154,11 @@ export type LobbyGameView = GameViewBase & { status: 'lobby' };
  */
 export type StartedGameView<TState extends Json = Json> = GameViewBase & {
   status: 'active' | 'finished';
+  /**
+   * Server time (epoch ms) when this view was made. `deadline - now` is the time left, whatever the client's own
+   * clock says. It differs each time the game is read, even if nothing has changed.
+   */
+  now: number;
   state: TState;
 };
 
