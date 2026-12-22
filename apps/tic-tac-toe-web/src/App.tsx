@@ -150,9 +150,9 @@ function Players({ view, state }: { view: View; state: TicTacToeState | null }) 
   );
 }
 
-type Deadline = { deadline: number | null };
+type CountdownProps = { deadline: number | null };
 
-function Countdown({ deadline }: Deadline) {
+function Countdown({ deadline }: CountdownProps) {
   const seconds = useSecondsLeft(deadline);
   if (seconds === null) return null;
   return (
