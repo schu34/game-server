@@ -458,6 +458,12 @@ export class GameManager {
   }
 }
 
+/** When the game's time runs out, if it has a limit. Throws if the game returns anything but a time or null. */
 function deadlineOf(definition: AnyGameDefinition, record: GameRecord): number | null {
-  return record.status === 'active' && definition.deadline ? definition.deadline(record.state) : null;
+  if (record.status !== 'active' || !definition.deadline) return null;
+  const deadline: unknown = definition.deadline(record.state);
+  if (deadline !== null && !Number.isFinite(deadline)) {
+    throw new TypeError(`${record.type}.deadline returned ${String(deadline)}, which is not a finite number or null`);
+  }
+  return deadline as number | null;
 }

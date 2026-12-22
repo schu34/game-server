@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it, type TestContext } from 'node:test';
 import { defineGame, defineSimultaneousGame, ErrorCode, noConfig, ok } from '@gs/sdk';
-import { GameError, GameManager, GameRegistry, MemoryStore, type GameStore } from '../src/index.ts';
+import { GameError, GameManager, GameRegistry, MemoryStore, type GameStore, type Logger } from '../src/index.ts';
 import { CasStore } from './fixtures/cas-store.ts';
 import { counterGame, secretPickGame, type CounterState } from './fixtures/games.ts';
 import { captureLogger, LEVEL } from './fixtures/logger.ts';
@@ -178,6 +178,55 @@ describe('deadlines (timing primitives)', () => {
     assert.equal(errors()[0]!.gameId, game.id);
     assert.match((errors()[0]!.err as { message: string }).message, /did not move the deadline forward/);
     assert.equal((await manager.get(game.id)).version, started.version);
+  });
+
+  describe('when a game returns an invalid deadline', () => {
+    /** A counter whose deadline becomes `invalid` once the count is above 0. */
+    async function start(invalid: unknown, options: { store: GameStore; logger?: Logger }) {
+      const broken = {
+        ...counterGame,
+        deadline: (state: CounterState) => (state.count === 0 ? T0 + 1000 : (invalid as number)),
+        onDeadline: (state: CounterState) => ({ ...state, count: 1 }),
+      };
+      const manager = new GameManager({ registry: new GameRegistry().register(broken), ...options });
+      return { manager, ...(await timedGame(manager)) };
+    }
+
+    for (const invalid of [NaN, Infinity, undefined, '2030-01-01']) {
+      it(`rejects a move that leads to ${String(invalid)}, saving nothing`, async (t) => {
+        useFakeTime(t);
+        const store = new MemoryStore();
+        const { manager, id, ann } = await start(invalid, { store });
+        const before = await store.get(id);
+        await assert.rejects(manager.move(id, ann.key, { add: 1 }), {
+          name: 'TypeError',
+          message: `counter.deadline returned ${String(invalid)}, which is not a finite number or null`,
+        });
+        assert.deepEqual(await store.get(id), before);
+        manager.close();
+      });
+    }
+
+    it('reports one that onDeadline leads to, saving nothing', async (t) => {
+      const advance = useFakeTime(t);
+      const store = new MemoryStore();
+      const { logger, entries } = captureLogger();
+      const { manager, id } = await start(NaN, { store, logger });
+      const before = await store.get(id);
+      await advance(1000);
+      const [error] = entries.filter((entry) => entry.level === LEVEL.error);
+      assert.equal(error!.gameId, id);
+      assert.match((error!.err as { message: string }).message, /counter\.deadline returned NaN/);
+      assert.deepEqual(await store.get(id), before);
+      manager.close();
+    });
+
+    it('accepts a fraction of a millisecond', async (t) => {
+      useFakeTime(t);
+      const { manager, id, ann } = await start(T0 + 1000.5, { store: new MemoryStore() });
+      assert.equal((await manager.move(id, ann.key, { add: 1 })).deadline, T0 + 1000.5);
+      manager.close();
+    });
   });
 
   describe('with several servers sharing a store', () => {
