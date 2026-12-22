@@ -183,7 +183,8 @@ characters with control characters escaped, and a body is logged only if the ser
 the size limit isn't. Response bodies are never logged: the join response carries the player's key.
 
 Every 10 s (`statsIntervalMs`) the server logs a `stats` line: requests per second by status class,
-open streams, games started, finished and in progress, moves, event-loop utilization and delay, and memory.
+open streams, games started and finished, moves, event-loop utilization and delay, and memory. It counts only what
+this process did, so a game that started before a restart, or on another server, can finish without having started.
 Event-loop utilization near 1 means the server is saturated. Connections it never accepted don't show up in
 its logs at all, so watch utilization rather than waiting for errors.
 
