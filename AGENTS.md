@@ -64,6 +64,9 @@ weaken a failing test to get there; fix the cause, or say plainly that you could
 - **Saved changes can be reported out of order.** Anything that runs after `#update` must cope with a
   newer change having got there first. `#schedule` ignores a record older than the one its timer came
   from, and `onChange` listeners must `get()` the game rather than trust the version they are given.
+- **The saved `deadline` is the source of truth,** not the timers. Timers may be missing, late or duplicated, so
+  anything that acts on a deadline goes through `#expire`, inside an update, which checks the saved record. Any new
+  way for a player to change an active game must call it first, as `move` does.
 - **A new `GameStore` must pass the contract suite.** Call `testStoreContract` from
   `@gs/server/store-contract` (`packages/server/test/fixtures/store-contract.ts`) with it, as
   `packages/store-postgres/test/store.test.ts` does. A new promise

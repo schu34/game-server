@@ -15,6 +15,7 @@ function newRecord(): StartedRecord {
     seed: 'seed',
     players: [{ id: 'p1', name: 'Ann', keyHash: 'hash' }],
     outcome: null,
+    deadline: null,
     moves: [],
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z',
@@ -57,13 +58,12 @@ export function testStoreContract(name: string, createStore: () => GameStore | P
       assert.deepEqual(await store.get(id), record);
     });
 
-    it('creates, gets and lists games', async () => {
+    it('creates and gets games', async () => {
       const { store, record, id } = await setup();
       const other = newRecord();
       await store.create(other);
       assert.deepEqual(await store.get(id), record);
-      const ids = await store.ids();
-      assert.ok(ids.includes(id) && ids.includes(other.id));
+      assert.deepEqual(await store.get(other.id), other);
       assert.equal(await store.get(randomUUID()), undefined);
     });
 
@@ -178,6 +178,32 @@ export function testStoreContract(name: string, createStore: () => GameStore | P
       );
       assert.deepEqual(await store.get(id), record);
       assert.equal(await store.get(other.id), undefined);
+    });
+
+    it('dueBy lists the deadlines up to a time, earliest first, as they change', async () => {
+      const store = await initStore();
+      const games = [3000, 1000.5, 2000, null].map((deadline) => ({ ...newRecord(), deadline }));
+      for (const game of games) await store.create(game);
+      const [late, early, middle, never] = games.map((game) => game.id) as [string, string, string, string];
+      // The store may hold other games, so look only at these.
+      const dueBy = async (time: number) =>
+        (await store.dueBy(time)).filter(({ id }) => games.some((game) => game.id === id));
+      const setDeadline = (id: string, deadline: number | null) =>
+        store.update(id, (record) => ({ next: { ...record, version: record.version + 1, deadline }, result: null }));
+
+      assert.deepEqual(await dueBy(1000), []);
+      assert.deepEqual(await dueBy(2000), [
+        { id: early, version: 0, deadline: 1000.5 },
+        { id: middle, version: 0, deadline: 2000 }, // `time` itself is included
+      ]);
+
+      await setDeadline(early, 4000);
+      await setDeadline(middle, null);
+      await setDeadline(never, 500);
+      assert.deepEqual(await dueBy(3999), [
+        { id: never, version: 1, deadline: 500 },
+        { id: late, version: 0, deadline: 3000 },
+      ]);
     });
 
     it('never shares mutable references with the stored copy', async () => {

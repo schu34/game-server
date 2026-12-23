@@ -1,5 +1,12 @@
 import { ErrorCode } from '@gs/sdk';
-import { assertValidUpdate, GameError, type GameRecord, type GameStore, type GameUpdate } from '../../src/index.ts';
+import {
+  assertValidUpdate,
+  GameError,
+  type GameDeadline,
+  type GameRecord,
+  type GameStore,
+  type GameUpdate,
+} from '../../src/index.ts';
 
 /**
  * A store that works like a database with compare-and-set: it loads, runs `fn`, and saves only if the
@@ -45,8 +52,14 @@ export class CasStore implements GameStore {
     }
   }
 
-  async ids(): Promise<string[]> {
-    return [...this.#data.keys()];
+  async dueBy(time: number): Promise<GameDeadline[]> {
+    await null;
+    return [...this.#data.keys()]
+      .map((id) => this.#read(id)!)
+      .flatMap(({ id, version, deadline }) =>
+        deadline !== null && deadline <= time ? [{ id, version, deadline }] : [],
+      )
+      .sort((a, b) => a.deadline - b.deadline);
   }
 
   #read(id: string): GameRecord | undefined {
