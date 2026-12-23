@@ -1,11 +1,12 @@
 import { useState, type SubmitEvent } from 'react';
 import type { GameView } from '@gs/sdk';
 import type { Cell, TicTacToeMove, TicTacToeState } from '@gs/game-tic-tac-toe';
-import { createAndJoin, useGame, useSeat } from './game-react.ts';
+import { createAndJoin, useGame, useSeat, useSecondsLeft } from './game-react.ts';
 
 type View = GameView<TicTacToeState>;
 
 const NAME_KEY = 'gs:name';
+const TURN_TIME_MS = 10_000;
 
 function rememberedName(): string {
   try {
@@ -42,7 +43,7 @@ function Home() {
   async function create(name: string) {
     setBusy(true);
     try {
-      const id = await createAndJoin('tic-tac-toe', name);
+      const id = await createAndJoin('tic-tac-toe', name, { turnTimeMs: TURN_TIME_MS });
       location.search = `?game=${encodeURIComponent(id)}`;
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -52,7 +53,10 @@ function Home() {
 
   return (
     <section className="card">
-      <p>Start a game, then send the link to a friend.</p>
+      <p>
+        Start a game, then send the link to a friend. You each get {TURN_TIME_MS / 1000} seconds per turn, and the clock
+        starts when they join.
+      </p>
       <NameForm label="New game" busy={busy} onSubmit={create} />
       {error && <p className="error">{error}</p>}
     </section>
@@ -117,6 +121,7 @@ function GameScreen({ gameId }: { gameId: string }) {
       <p className="status" role="status">
         {statusLine(view, state)}
       </p>
+      <Countdown deadline={game.deadline} />
 
       {state && (
         <Board board={state.board} enabled={myTurn && !game.pending} onPlay={(cell) => void game.move({ cell })} />
@@ -145,13 +150,28 @@ function Players({ view, state }: { view: View; state: TicTacToeState | null }) 
   );
 }
 
+type CountdownProps = { deadline: number | null };
+
+function Countdown({ deadline }: CountdownProps) {
+  const seconds = useSecondsLeft(deadline);
+  if (seconds === null) return null;
+  return (
+    <p className={seconds <= 3 ? 'timer urgent' : 'timer'} role="timer">
+      {seconds} s left
+    </p>
+  );
+}
+
 function statusLine(view: View, state: TicTacToeState | null): string {
   const name = (id: string) => view.players.find((p) => p.id === id)?.name ?? id;
   if (view.status === 'lobby') return 'Waiting for a second player…';
   if (view.outcome) {
     if ('draw' in view.outcome) return "It's a draw.";
     const [winner] = view.outcome.winners;
-    return winner === view.you ? 'You win!' : `${name(winner!)} wins.`;
+    const result = winner === view.you ? 'You win!' : `${name(winner!)} wins.`;
+    const timedOut = state?.timedOut;
+    if (!timedOut) return result;
+    return `${timedOut === view.you ? 'You' : name(timedOut)} ran out of time. ${result}`;
   }
   const turn = state!.turn;
   if (turn === view.you) return 'Your turn.';

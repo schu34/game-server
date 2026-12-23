@@ -61,6 +61,24 @@ export async function createAndJoin(type: string, name: string, config?: Json): 
   return game.id;
 }
 
+/** When a view's deadline expires by this device's clock, which may be wrong. Call it when the view arrives. */
+function localDeadline(view: GameView): number | null {
+  if (view.status === 'lobby' || view.deadline === null) return null;
+  return Date.now() + (view.deadline - view.now);
+}
+
+/** Whole seconds until `deadline` (epoch ms, by this device's clock), counting down to 0. Null without one. */
+export function useSecondsLeft(deadline: number | null): number | null {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    if (deadline === null) return;
+    setNow(Date.now());
+    const timer = setInterval(() => setNow(Date.now()), 200);
+    return () => clearInterval(timer);
+  }, [deadline]);
+  return deadline === null ? null : Math.max(0, Math.ceil((deadline - now) / 1000));
+}
+
 // ---------------------------------------------------------------------------
 // The live game.
 // ---------------------------------------------------------------------------
@@ -68,6 +86,8 @@ export async function createAndJoin(type: string, name: string, config?: Json): 
 export type LiveGame<TState extends Json, TMove extends Json> = {
   /** The latest view, or null until the first one arrives. */
   view: GameView<TState> | null;
+  /** When the view's deadline expires, by this device's clock. For countdowns, instead of `view.deadline`. */
+  deadline: number | null;
   /** Why the stream failed, if it did. It keeps reconnecting, and this clears when it's back. */
   error: Error | null;
   /** Submit a move (seated players only). The view updates as soon as the server accepts it. */
@@ -84,6 +104,7 @@ export function useGame<TState extends Json, TMove extends Json>(
   session: PlayerSession<TState, TMove> | null,
 ): LiveGame<TState, TMove> {
   const [view, setView] = useState<GameView<TState> | null>(null);
+  const [deadline, setDeadline] = useState<number | null>(null);
   const [error, setError] = useState<Error | null>(null);
   const [pending, setPending] = useState(false);
   const [moveError, setMoveError] = useState<Error | null>(null);
@@ -94,6 +115,7 @@ export function useGame<TState extends Json, TMove extends Json>(
     if (next.version <= latest.current) return;
     latest.current = next.version;
     setView(next);
+    setDeadline(localDeadline(next));
   }, []);
 
   useEffect(() => {
@@ -101,6 +123,7 @@ export function useGame<TState extends Json, TMove extends Json>(
     const close: (() => void)[] = [];
     latest.current = -1;
     setView(null);
+    setDeadline(null);
     setError(null);
     viewer
       .subscribe(
@@ -136,5 +159,5 @@ export function useGame<TState extends Json, TMove extends Json>(
     [session, accept],
   );
 
-  return { view, error, move, pending, moveError };
+  return { view, deadline, error, move, pending, moveError };
 }

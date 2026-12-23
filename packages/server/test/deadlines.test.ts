@@ -66,6 +66,24 @@ describe('deadlines (timing primitives)', () => {
     manager.close();
   });
 
+  it("tells clients the server's time, so that they can work out the time left without trusting their own clock", async (t) => {
+    const advance = useFakeTime(t);
+    const serverTime = 50_000_000; // nothing like this machine's `Date.now()`
+    const now = () => new Date(serverTime + Date.now() - T0);
+    const manager = new GameManager({ registry: new GameRegistry().register(counterGame), now });
+    const { id } = await timedGame(manager);
+    const read = async () => {
+      const game = await manager.get(id);
+      assert.ok(game.status === 'active');
+      return { now: game.now, deadline: game.deadline };
+    };
+
+    assert.deepEqual(await read(), { now: serverTime, deadline: serverTime + 1000 });
+    await advance(400); // the game hasn't changed, but a view made now has less time left
+    assert.deepEqual(await read(), { now: serverTime + 400, deadline: serverTime + 1000 });
+    manager.close();
+  });
+
   it('a move that moves the deadline cancels the old timer', async (t) => {
     const advance = useFakeTime(t);
     const manager = new GameManager({ registry: new GameRegistry().register(counterGame) });

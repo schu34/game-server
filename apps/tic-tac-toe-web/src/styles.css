@@ -137,9 +137,19 @@ button:disabled {
   font-weight: 600;
 }
 
+.timer {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.timer.urgent {
+  color: var(--error);
+  font-weight: 600;
+}
+
 .board {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template: repeat(3, minmax(0, 1fr)) / repeat(3, minmax(0, 1fr));
   gap: 6px;
   width: 100%;
   aspect-ratio: 1;
@@ -149,7 +159,6 @@ button:disabled {
   font-size: 2.4rem;
   font-weight: 700;
   padding: 0;
-  aspect-ratio: 1;
 }
 
 .cell:not(:disabled):hover {

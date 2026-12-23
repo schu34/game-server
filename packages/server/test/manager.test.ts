@@ -39,7 +39,9 @@ describe('GameManager reads', () => {
         return super.update(...args) as Promise<T>;
       }
     }
-    const manager = new GameManager({ registry: new GameRegistry().register(counterGame), store: new SlowStore() });
+    const registry = new GameRegistry().register(counterGame);
+    // A stopped clock, so that two views of the same version are equal.
+    const manager = new GameManager({ registry, store: new SlowStore(), now: () => new Date(0) });
     const game = await manager.create('counter');
     const ann = await manager.join(game.id, 'Ann');
     await manager.join(game.id, 'Ben');

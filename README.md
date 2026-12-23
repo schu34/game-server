@@ -2,9 +2,9 @@
 
 A generic, multi-game, turn-based game server for Node.js (TypeScript, run natively by Node ≥ 24 — no build step).
 It supports games with a turn order and games where everyone decides at once. Four proof-of-concept games
-ship with it: tic-tac-toe (turns), two-thirds of the average (2–20 players decide simultaneously, with an
-optional round timer), Undercut (3–10 players reveal two cards, then secretly play one; the lowest unique
-card wins) and blackjack (1–6 players against a dealer, with private hands).
+ship with it: tic-tac-toe (turns, with an optional time limit), two-thirds of the average (2–20 players decide
+simultaneously, with an optional round timer), Undercut (3–10 players reveal two cards, then secretly play one;
+the lowest unique card wins) and blackjack (1–6 players against a dealer, with private hands).
 
 ```
 pnpm install
@@ -97,7 +97,9 @@ the source of truth.** In-process timers only make the server act on it promptly
 - A move is checked against the saved deadline too. A player's move that arrives late is rejected with a 409, and
   applies the deadline if nothing has yet, so it can't count for a later turn or round.
 
-Clients see the current deadline as `GameView.deadline` for countdowns.
+Clients see the current deadline as `GameView.deadline`, in the server's time. For a countdown, don't compare it with
+the client's own clock, which may be wrong: a started view also has `now`, the server's time when it was made, so
+`deadline - now` is the time left when the view arrives (less the network delay).
 With `defineSimultaneousGame`, set `timeLimitMs(state)` instead: when it expires the round resolves with
 whatever was submitted, and `resolve`'s `missing` lists who didn't decide, so each game sets its own policy.
 
