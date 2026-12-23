@@ -105,6 +105,18 @@ export interface GameDefinition<TState extends Json = Json, TMove = Json, TConfi
    */
   activePlayers(state: TState): PlayerId[];
 
+  /**
+   * A number for the point in the game that a move is made for. Clients send back the one they were
+   * looking at, and the server rejects the move if it has changed, so a late move can't count for a later
+   * turn or round. Note: this number is public.
+   *
+   * Defaults to the game's version, which changes with every move: right whenever one player acts at a time.
+   * Define it only if several players can act at once, so that they don't get in each other's way. It must
+   * then never return to an earlier value once moves made for that one should no longer count. A round
+   * number works; whose turn it is doesn't. `defineSimultaneousGame` does this for you.
+   */
+  phase?(state: TState): number;
+
   /** Read-only "is the game over?" query. Return null while the game continues. */
   outcome(state: TState): Outcome | null;
 
@@ -159,6 +171,8 @@ export type StartedGameView<TState extends Json = Json> = GameViewBase & {
    * clock says. It differs each time the game is read, even if nothing has changed.
    */
   now: number;
+  /** Send this back as `expectedPhase` with a move chosen from this view. */
+  phase: number;
   state: TState;
 };
 

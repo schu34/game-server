@@ -5,6 +5,7 @@ import type { GameView } from '@gs/sdk';
 import { GameClientError, GameServer, type PlayerSession } from '@gs/client';
 import type { TicTacToeMove, TicTacToeState } from '@gs/game-tic-tac-toe';
 import { buildServer } from '../src/app.ts';
+import { moveNow } from './move-now.ts';
 
 const { server } = buildServer();
 let base = '';
@@ -45,24 +46,30 @@ describe('tic-tac-toe end to end over HTTP + SSE', () => {
 
     const x = await join(games, game.id, 'Xavier');
     const o = await join(games, game.id, 'Olive');
-    assert.equal((await o.get())!.status, 'active'); // full → auto-started
+    const started = (await o.get())!;
+    assert.ok(started.status === 'active'); // full → auto-started
 
     // An outsider: a real key, but for a different game. And a made-up key.
     const otherGame = await games.create('tic-tac-toe');
     const mallory = await join(games, otherGame.id, 'Mallory');
-    await rejectsWith(games.session<TicTacToeState, TicTacToeMove>(game.id, mallory.seat).move({ cell: 0 }), 401);
     await rejectsWith(
-      games.session<TicTacToeState, TicTacToeMove>(game.id, { playerId: 'p1', key: 'nope' }).move({ cell: 0 }),
+      games.session<TicTacToeState, TicTacToeMove>(game.id, mallory.seat).move({ cell: 0 }, started.phase),
+      401,
+    );
+    await rejectsWith(
+      games
+        .session<TicTacToeState, TicTacToeMove>(game.id, { playerId: 'p1', key: 'nope' })
+        .move({ cell: 0 }, started.phase),
       401,
     );
 
-    await rejectsWith(o.move({ cell: 0 }), 403); // X goes first
-    await x.move({ cell: 0 });
-    await rejectsWith(o.move({ cell: 0 }), 400); // taken
-    await o.move({ cell: 3 });
-    await x.move({ cell: 1 });
-    await o.move({ cell: 4 });
-    const final = await x.move({ cell: 2 });
+    await rejectsWith(moveNow(o, { cell: 0 }), 403); // X goes first
+    await moveNow(x, { cell: 0 });
+    await rejectsWith(moveNow(o, { cell: 0 }), 400); // taken
+    await moveNow(o, { cell: 3 });
+    await moveNow(x, { cell: 1 });
+    await moveNow(o, { cell: 4 });
+    const final = await moveNow(x, { cell: 2 });
 
     assert.equal(final.status, 'finished');
     assert.deepEqual(final.outcome, { winners: [x.playerId] });
@@ -91,7 +98,7 @@ describe('tic-tac-toe end to end over HTTP + SSE', () => {
     const seen: GameView<TicTacToeState>[][] = [[], []];
     const subs = await Promise.all([x, o].map((player, i) => player.subscribe((view) => seen[i]!.push(view))));
     try {
-      const { deadline } = await x.move({ cell: 4 });
+      const { deadline } = await moveNow(x, { cell: 4 });
       assert.ok(deadline !== null && deadline > Date.now());
 
       const isOver = () => seen.every((views) => views.at(-1)?.status === 'finished');
@@ -105,7 +112,7 @@ describe('tic-tac-toe end to end over HTTP + SSE', () => {
     } finally {
       for (const sub of subs) sub.close();
     }
-    await rejectsWith(o.move({ cell: 0 }), 409);
+    await rejectsWith(moveNow(o, { cell: 0 }), 409);
   });
 
   it("a player's stream carries their own view and survives dropped connections", async () => {
@@ -133,7 +140,7 @@ describe('tic-tac-toe end to end over HTTP + SSE', () => {
 
       server.closeAllConnections(); // drop every open stream (and idle keep-alive sockets)
       await new Promise((r) => setTimeout(r, 50)); // let fetch notice its pooled sockets are gone
-      await x.move({ cell: 4 });
+      await moveNow(x, { cell: 4 });
       await reach(3);
       assert.ok(errors.length > 0, 'the drop is reported');
       assert.equal(seen.at(-1)!.you, x.playerId);

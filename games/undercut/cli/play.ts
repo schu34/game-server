@@ -59,14 +59,14 @@ const pickTwo = (hand: number[]) => {
 for (;;) {
   const view = (await spectator.get())!;
   const state = gameOf(view);
-  if (!state || view.status === 'finished') break;
+  if (!state || view.status !== 'active') break;
   // Everyone still to decide submits, in random order, just as real players would.
   for (const id of [...view.activePlayers].sort(() => Math.random() - 0.5)) {
     const decision: Decision =
       state.step === 'pick'
         ? { pick: pickTwo(state.seats[id]!.hand) }
         : { play: state.pairs[id]![Math.floor(Math.random() * 2)]! };
-    await byId.get(id)!.move(decision);
+    await byId.get(id)!.move(decision, view.phase);
   }
   await new Promise((r) => setTimeout(r, 50));
 }

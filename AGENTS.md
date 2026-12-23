@@ -67,6 +67,9 @@ weaken a failing test to get there; fix the cause, or say plainly that you could
 - **The saved `deadline` is the source of truth,** not the timers. Timers may be missing, late or duplicated, so
   anything that acts on a deadline goes through `#expire`, inside an update, which checks the saved record. Any new
   way for a player to change an active game must call it first, as `move` does.
+- **A player's change says which state it was made for.** `move` requires the `expectedPhase` of the view the move
+  was chosen from and rejects it if the game has moved on. Any new way for a player to change an active game must
+  do the same, and it stays required: a client that could leave it out would lose the protection unnoticed.
 - **A new `GameStore` must pass the contract suite.** Call `testStoreContract` from
   `@gs/server/store-contract` (`packages/server/test/fixtures/store-contract.ts`) with it, as
   `packages/store-postgres/test/store.test.ts` does. A new promise
@@ -99,7 +102,8 @@ weaken a failing test to get there; fix the cause, or say plainly that you could
 2. **Pick the shape.**
    - Players take turns → `defineGame` (see `games/tic-tac-toe`).
    - Everyone decides, then the round resolves → `defineSimultaneousGame` (see `games/two-thirds`).
-     Don't hand-roll pending decisions; the helper already hides them and tracks who it's waiting on.
+     Don't hand-roll pending decisions; the helper already hides them, tracks who it's waiting on and sets
+     `phase`. Leave `phase` out of a `defineGame` game unless several players can act at once.
 3. **Keep it pure.** The game contains only functions of their arguments:
    - No I/O, no `Date.now()`, no `Math.random()`, no module-level mutable state.
    - Time comes in as `now`; store any timestamps you need in state.

@@ -92,6 +92,7 @@ export const secretPickGame = defineGame<SecretPickState, SecretPickMove, { roun
     for (const [p, value] of Object.entries(pending)) if (value === best) scores[p] = (scores[p] ?? 0) + 1;
     return ok({ ...state, pending: {}, history: [...state.history, pending], scores });
   },
+  phase: (state) => state.history.length,
   activePlayers: (state) =>
     state.history.length >= state.rounds ? [] : state.players.filter((p) => !(p in state.pending)),
   outcome(state) {

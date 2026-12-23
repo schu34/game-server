@@ -36,7 +36,7 @@ for (;;) {
   if (view.status === 'lobby') throw new Error('game did not start');
   const empty = view.state.board.flatMap((cell, i) => (cell === null ? [i] : []));
   const cell = empty[Math.floor(Math.random() * empty.length)]!;
-  await players.get(view.activePlayers[0]!)!.move({ cell });
+  await players.get(view.activePlayers[0]!)!.move({ cell }, view.phase);
   await new Promise((r) => setTimeout(r, 150));
 }
 

@@ -51,7 +51,7 @@ for (;;) {
     `Hand ${seen.state.hand}, dealer ${show(mine.state.dealer)}: ${names.get(turn)} sees ${show(hand)},` +
       ` a spectator sees ${show(seen.state.seats[turn]!.cards)}. ${action}`,
   );
-  await bots.get(turn)!.move({ action });
+  await bots.get(turn)!.move({ action }, mine.phase);
 }
 
 const final = (await spectator.get())!;

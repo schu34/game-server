@@ -5,6 +5,7 @@ import type { GameView, Json, SimultaneousView } from '@gs/sdk';
 import { GameClientError, GameServer, type PlayerSession } from '@gs/client';
 import type { TwoThirdsGame } from '@gs/game-two-thirds';
 import { buildServer } from '../src/app.ts';
+import { moveNow } from './move-now.ts';
 
 const { server, manager } = buildServer();
 let base = '';
@@ -63,20 +64,34 @@ async function newGame(playerCount: number, config: Json) {
 }
 
 describe('two-thirds end to end (simultaneous decisions over HTTP + SSE)', () => {
-  it('collects decisions in any order, keeps them hidden, and resolves when all are in', async () => {
+  it('accepts every decision when all players choose from the same view', async () => {
+    const { players } = await newGame(5, { rounds: 3 });
+    for (const round of [1, 2, 3]) {
+      const seen = (await players[0]!.get())!;
+      assert.ok(seen.status === 'active');
+      // Not moveNow: it looks again before each move, so it would hide players blocking each other.
+      await Promise.all(players.map((player, i) => player.move({ guess: round * 10 + i }, seen.phase)));
+      const { guesses } = sim((await players[0]!.get())!).game.history.at(-1)!;
+      assert.deepEqual(guesses, Object.fromEntries(players.map((_, i) => [`p${i + 1}`, round * 10 + i])));
+    }
+    assert.equal((await players[0]!.get())!.status, 'finished');
+  });
+
+  it('collects decisions in any order, keeps them hidden, and resolves when all are in', async (t) => {
     const { id, players } = await newGame(5, { rounds: 2 });
     const [p1, p2, p3, p4, p5] = players as [Player, Player, Player, Player, Player];
     const spectator = await spectate(id);
+    t.after(() => spectator.close()); // even if the test fails: an open stream would keep the run from ending
 
     const started = (await p1.get())!;
     assert.deepEqual(started.activePlayers, ['p1', 'p2', 'p3', 'p4', 'p5']);
     assert.equal(started.deadline, null); // no timer configured
 
     // Round 1: arbitrary order, and p3 changes their mind.
-    await p4.move({ guess: 77 });
-    await p3.move({ guess: 99 });
-    await p3.move({ guess: 33 });
-    await p1.move({ guess: 11 });
+    await moveNow(p4, { guess: 77 });
+    await moveNow(p3, { guess: 99 });
+    await moveNow(p3, { guess: 33 });
+    await moveNow(p1, { guess: 11 });
 
     const mine = sim((await p3.get())!);
     assert.equal(mine.yourDecision, 33);
@@ -85,9 +100,13 @@ describe('two-thirds end to end (simultaneous decisions over HTTP + SSE)', () =>
     const theirs = sim((await p2.get())!);
     assert.equal(theirs.yourDecision, null);
 
-    await rejects(p1.move({ guess: 500 }), 400);
-    await p5.move({ guess: 50 });
-    await p2.move({ guess: 0 }); // last one in → resolves
+    await rejects(moveNow(p1, { guess: 500 }), 400);
+    await moveNow(p5, { guess: 50 });
+    const round1 = (await p3.get())!;
+    assert.ok(round1.status === 'active');
+    await moveNow(p2, { guess: 0 }); // last one in → resolves
+    await rejects(p3.move({ guess: 34 }, round1.phase), 409); // a change of mind that arrives too late
+    assert.equal(sim((await p3.get())!).yourDecision, null); // and isn't a guess for round 2
 
     const afterRound1 = await spectator.until((g) => sim(g).round === 2);
     const [result] = sim(afterRound1).game.history;
@@ -112,24 +131,24 @@ describe('two-thirds end to end (simultaneous decisions over HTTP + SSE)', () =>
       [p4, 90],
       [p5, 90],
     ] as const)
-      await client.move({ guess });
+      await moveNow(client, { guess });
     const final = await spectator.until((g) => g.status === 'finished');
     assert.deepEqual(final.activePlayers, []);
     assert.ok(final.outcome && 'winners' in final.outcome);
-    spectator.close();
   });
 
-  it('a round timer resolves the round with whoever decided', async () => {
+  it('a round timer resolves the round with whoever decided', async (t) => {
     const roundTimeMs = 150;
     const { id, players } = await newGame(3, { rounds: 1, roundTimeMs });
     const spectator = await spectate(id);
+    t.after(() => spectator.close()); // even if the test fails: an open stream would keep the run from ending
 
     const started = (await players[0]!.get())!;
     assert.ok(started.deadline !== null && started.deadline > Date.now());
     assert.equal(sim(started).roundDeadline, started.deadline);
 
-    await players[0]!.move({ guess: 30 });
-    await players[1]!.move({ guess: 60 });
+    await moveNow(players[0]!, { guess: 30 });
+    await moveNow(players[1]!, { guess: 60 });
     // players[2] never guesses
 
     const final = await spectator.until((g) => g.status === 'finished');
@@ -138,8 +157,7 @@ describe('two-thirds end to end (simultaneous decisions over HTTP + SSE)', () =>
     assert.deepEqual(result!.guesses, { p1: 30, p2: 60 });
     assert.deepEqual(final.outcome, { winners: ['p1'] });
     assert.equal(final.deadline, null);
-    await rejects(players[2]!.move({ guess: 1 }), 409); // too late
-    spectator.close();
+    await rejects(moveNow(players[2]!, { guess: 1 }), 409); // too late
   });
 });
 

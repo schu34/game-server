@@ -90,7 +90,10 @@ export type LiveGame<TState extends Json, TMove extends Json> = {
   deadline: number | null;
   /** Why the stream failed, if it did. It keeps reconnecting, and this clears when it's back. */
   error: Error | null;
-  /** Submit a move (seated players only). The view updates as soon as the server accepts it. */
+  /**
+   * Submit a move chosen from this `view` (seated players only). If the game has moved on since, the server
+   * rejects it. The view updates as soon as the server accepts it.
+   */
   move(move: TMove): Promise<void>;
   /** True while a move is in flight. */
   pending: boolean;
@@ -146,17 +149,18 @@ export function useGame<TState extends Json, TMove extends Json>(
   const move = useCallback(
     async (m: TMove) => {
       if (!session) throw new Error('Only seated players can move');
+      if (!view || view.status === 'lobby') throw new Error('The game has not started');
       setPending(true);
       setMoveError(null);
       try {
-        accept(await session.move(m));
+        accept(await session.move(m, view.phase));
       } catch (e) {
         setMoveError(e as Error);
       } finally {
         setPending(false);
       }
     },
-    [session, accept],
+    [session, accept, view],
   );
 
   return { view, deadline, error, move, pending, moveError };

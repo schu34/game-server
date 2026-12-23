@@ -77,6 +77,18 @@ describe('defineSimultaneousGame', () => {
     assert.deepEqual(game.activePlayers(state), ['a', 'b', 'c']);
   });
 
+  it('changes phase when a round resolves, not with each decision', () => {
+    const game = sumGame();
+    let state = start(game);
+    const phase = game.phase!(state);
+    for (const player of ['a', 'b']) {
+      state = unwrap(decide(game, state, player, 1));
+      assert.equal(game.phase!(state), phase);
+    }
+    state = unwrap(decide(game, state, 'c', 1));
+    assert.notEqual(game.phase!(state), phase);
+  });
+
   it('rejects invalid decisions without recording them', () => {
     const game = sumGame();
     const state = start(game);

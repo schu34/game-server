@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 import { defineGame, err, ErrorCode, noConfig, ok, type GameView } from '@gs/sdk';
 import { GameError, GameManager, GameRegistry, MemoryStore } from '../src/index.ts';
 import { counterGame, secretPickGame, type CounterState, type SecretPickState } from './fixtures/games.ts';
+import { moveNow } from './fixtures/move-now.ts';
 
 function setup() {
   const registry = new GameRegistry().register(counterGame).register(secretPickGame);
@@ -14,6 +15,11 @@ function setup() {
 function stateOf<TState = unknown>(view: GameView): TState {
   assert.ok(view.status !== 'lobby', `expected a started game, got status ${view.status}`);
   return view.state as TState;
+}
+
+function phaseOf(view: GameView): number {
+  assert.ok(view.status !== 'lobby', `expected a started game, got status ${view.status}`);
+  return view.phase;
 }
 
 async function rejects(promise: Promise<unknown>, code: ErrorCode) {
@@ -47,7 +53,7 @@ describe('GameManager reads', () => {
     await manager.join(game.id, 'Ben');
     const started = await manager.start(game.id, ann.key);
 
-    const move = manager.move(game.id, ann.key, { add: 2 });
+    const move = manager.move(game.id, ann.key, { add: 2 }, phaseOf(started));
     assert.deepEqual(await manager.get(game.id, ann.key), started); // reads don't wait for writes
     const moved = await move;
     assert.equal(stateOf<CounterState>(moved).count, 2);
@@ -93,37 +99,50 @@ describe('GameManager lifecycle (sequential game)', () => {
     const game = await manager.create('counter', { target: 4 });
     const ann = await manager.join(game.id, 'Ann');
     const ben = await manager.join(game.id, 'Ben');
-    await rejects(manager.move(game.id, ann.key, { add: 1 }), ErrorCode.CONFLICT); // still in lobby
+    await rejects(moveNow(manager, game.id, ann.key, { add: 1 }), ErrorCode.CONFLICT); // still in lobby
     await manager.start(game.id, ann.key);
 
     // a key from a different game is useless here
     const other = await manager.create('counter');
     const intruder = await manager.join(other.id, 'Eve');
-    await rejects(manager.move(game.id, intruder.key, { add: 1 }), ErrorCode.UNAUTHORIZED);
+    await rejects(moveNow(manager, game.id, intruder.key, { add: 1 }), ErrorCode.UNAUTHORIZED);
 
-    await rejects(manager.move(game.id, ben.key, { add: 1 }), ErrorCode.NOT_YOUR_TURN);
-    await rejects(manager.move(game.id, ann.key, { add: 7 }), ErrorCode.INVALID_MOVE);
+    await rejects(moveNow(manager, game.id, ben.key, { add: 1 }), ErrorCode.NOT_YOUR_TURN);
+    await rejects(moveNow(manager, game.id, ann.key, { add: 7 }), ErrorCode.INVALID_MOVE);
 
-    await manager.move(game.id, ann.key, { add: 3 });
-    const end = await manager.move(game.id, ben.key, { add: 1 });
+    await moveNow(manager, game.id, ann.key, { add: 3 });
+    const end = await moveNow(manager, game.id, ben.key, { add: 1 });
     assert.equal(end.status, 'finished');
     assert.deepEqual(end.outcome, { winners: ['p2'] });
     assert.deepEqual(end.activePlayers, []);
-    await rejects(manager.move(game.id, ann.key, { add: 1 }), ErrorCode.CONFLICT);
+    await rejects(moveNow(manager, game.id, ann.key, { add: 1 }), ErrorCode.CONFLICT);
   });
 
-  it('expectedVersion gives optimistic concurrency', async () => {
+  it("a move for an earlier turn is rejected, even when it is that player's turn again", async () => {
     const { manager } = setup();
     const game = await manager.create('counter');
     const ann = await manager.join(game.id, 'Ann');
-    await manager.join(game.id, 'Ben');
-    const started = await manager.start(game.id, ann.key);
-    await rejects(
-      manager.move(game.id, ann.key, { add: 1 }, { expectedVersion: started.version - 1 }),
-      ErrorCode.CONFLICT,
-    );
-    const moved = await manager.move(game.id, ann.key, { add: 1 }, { expectedVersion: started.version });
-    assert.equal(moved.version, started.version + 1);
+    const ben = await manager.join(game.id, 'Ben');
+    const first = phaseOf(await manager.start(game.id, ann.key));
+
+    const second = phaseOf(await manager.move(game.id, ann.key, { add: 1 }, first));
+    await rejects(manager.move(game.id, ann.key, { add: 1 }, first), ErrorCode.CONFLICT); // sent twice
+    const third = phaseOf(await manager.move(game.id, ben.key, { add: 1 }, second));
+    await rejects(manager.move(game.id, ann.key, { add: 1 }, first), ErrorCode.CONFLICT); // Ann's turn again
+    assert.equal(stateOf<CounterState>(await manager.move(game.id, ann.key, { add: 1 }, third)).count, 3);
+  });
+
+  it('saves nothing if the game returns an invalid phase', async () => {
+    const broken = { ...counterGame, phase: (state: CounterState) => (state.count === 0 ? 0 : NaN) };
+    const store = new MemoryStore();
+    const manager = new GameManager({ registry: new GameRegistry().register(broken), store });
+    const { id } = await manager.create('counter');
+    const ann = await manager.join(id, 'Ann');
+    await manager.join(id, 'Ben');
+    await manager.start(id, ann.key);
+    const before = await store.get(id);
+    await assert.rejects(manager.move(id, ann.key, { add: 1 }, 0), /counter\.phase returned NaN/);
+    assert.deepEqual(await store.get(id), before);
   });
 
   it('validates config and player names', async () => {
@@ -197,10 +216,10 @@ describe('parseMove → applyMove', () => {
     const game = await manager.create('echo');
     const { key } = await manager.join(game.id, 'Solo');
 
-    await rejects(manager.move(game.id, key, { word: 7 }), ErrorCode.INVALID_MOVE);
+    await rejects(moveNow(manager, game.id, key, { word: 7 }), ErrorCode.INVALID_MOVE);
     assert.equal(calls.apply.length, 0);
 
-    const view = await manager.move(game.id, key, { word: 'hi' });
+    const view = await moveNow(manager, game.id, key, { word: 'hi' });
     assert.deepEqual(calls.parse.at(-1), [{ word: 'hi' }, { last: null }, 'p1']);
     assert.deepEqual(calls.apply, [[{ word: 'HI' }, 'p1']]); // the parsed value, not the raw input
     assert.deepEqual(stateOf(view), { last: 'HI' });
@@ -214,10 +233,10 @@ describe('serialization', () => {
     const ann = await manager.join(game.id, 'Ann');
     const ben = await manager.join(game.id, 'Ben');
     await manager.start(game.id, ann.key);
-    await manager.move(game.id, ann.key, { add: 2 });
+    await moveNow(manager, game.id, ann.key, { add: 2 });
 
     const restored = new GameManager({ registry, store: MemoryStore.fromSnapshot(store.snapshot()) });
-    const view = await restored.move(game.id, ben.key, { add: 3 });
+    const view = await moveNow(restored, game.id, ben.key, { add: 3 });
     assert.equal(stateOf<CounterState>(view).count, 5);
   });
 
@@ -275,7 +294,7 @@ describe('simultaneous moves (secret-pick)', () => {
     const { manager, gameId, ann, ben } = await startSecretPick();
     assert.deepEqual((await manager.get(gameId)).activePlayers, ['p1', 'p2']);
 
-    const afterAnn = await manager.move(gameId, ann.key, { pick: 7 });
+    const afterAnn = await moveNow(manager, gameId, ann.key, { pick: 7 });
     assert.deepEqual(afterAnn.activePlayers, ['p2']);
     assert.deepEqual(stateOf<SecretPickState>(afterAnn).pending, { p1: 7 }); // Ann sees her own pick
 
@@ -283,9 +302,9 @@ describe('simultaneous moves (secret-pick)', () => {
     assert.deepEqual(stateOf<SecretPickState>(await manager.get(gameId, ben.key)).pending, { p1: null });
     assert.deepEqual(stateOf<SecretPickState>(await manager.get(gameId)).pending, { p1: null });
 
-    await rejects(manager.move(gameId, ann.key, { pick: 3 }), ErrorCode.NOT_YOUR_TURN); // no double-submit
+    await rejects(moveNow(manager, gameId, ann.key, { pick: 3 }), ErrorCode.NOT_YOUR_TURN); // no double-submit
 
-    const resolved = await manager.move(gameId, ben.key, { pick: 5 });
+    const resolved = await moveNow(manager, gameId, ben.key, { pick: 5 });
     const state = stateOf<SecretPickState>(resolved);
     assert.deepEqual(state.pending, {});
     assert.deepEqual(state.history, [{ p1: 7, p2: 5 }]);
@@ -296,19 +315,22 @@ describe('simultaneous moves (secret-pick)', () => {
 
   it('finishes after the last round', async () => {
     const { manager, gameId, ann, ben } = await startSecretPick(1);
-    await manager.move(gameId, ben.key, { pick: 9 });
-    const end = await manager.move(gameId, ann.key, { pick: 2 });
+    await moveNow(manager, gameId, ben.key, { pick: 9 });
+    const end = await moveNow(manager, gameId, ann.key, { pick: 2 });
     assert.equal(end.status, 'finished');
     assert.deepEqual(end.outcome, { winners: ['p2'] });
   });
 
-  it('concurrent submissions without expectedVersion both succeed', async () => {
+  it("players choosing from the same view don't conflict, but a pick for a resolved round is rejected", async () => {
     const { manager, gameId, ann, ben } = await startSecretPick();
-    const [a, b] = await Promise.all([
-      manager.move(gameId, ann.key, { pick: 4 }),
-      manager.move(gameId, ben.key, { pick: 6 }),
+    const round1 = phaseOf(await manager.get(gameId));
+    await Promise.all([
+      manager.move(gameId, ann.key, { pick: 4 }, round1),
+      manager.move(gameId, ben.key, { pick: 6 }, round1),
     ]);
-    assert.ok(a && b);
-    assert.deepEqual(stateOf<SecretPickState>(await manager.get(gameId)).history, [{ p1: 4, p2: 6 }]);
+    await rejects(manager.move(gameId, ann.key, { pick: 9 }, round1), ErrorCode.CONFLICT);
+    const state = stateOf<SecretPickState>(await manager.get(gameId));
+    assert.deepEqual(state.history, [{ p1: 4, p2: 6 }]);
+    assert.deepEqual(state.pending, {}); // not counted for round 2
   });
 });

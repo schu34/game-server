@@ -5,6 +5,7 @@ import { GameError, GameManager, GameRegistry, MemoryStore, type GameRecord, typ
 import { CasStore } from './fixtures/cas-store.ts';
 import { counterGame } from './fixtures/games.ts';
 import { captureLogger } from './fixtures/logger.ts';
+import { moveNow } from './fixtures/move-now.ts';
 
 const T0 = 1_000_000;
 const settle = async () => {
@@ -25,10 +26,10 @@ describe('GameManager on a store that retries updates', () => {
     const ann = await manager.join(id, 'Ann'); // v1
     const ben = await manager.join(id, 'Ben'); // v2
     await manager.start(id, ann.key); // v3; also proves the returned key is the one that was saved
-    await manager.move(id, ann.key, { add: 3 }); // v4
+    await moveNow(manager, id, ann.key, { add: 3 }); // v4
     t.mock.timers.tick(1000); // v5: Ben runs out of time
     await settle();
-    await manager.move(id, ann.key, { add: 1 }); // v6: Ann wins
+    await moveNow(manager, id, ann.key, { add: 1 }); // v6: Ann wins
 
     assert.equal(store.attempts, 6 * 3);
     assert.deepEqual(versions, [1, 2, 3, 4, 5, 6]);
@@ -74,7 +75,7 @@ describe('GameManager on a store that retries updates', () => {
     let changes = 0;
     manager.onChange(id, () => changes++);
 
-    await assert.rejects(manager.move(id, ann.key, { add: 7 }));
+    await assert.rejects(moveNow(manager, id, ann.key, { add: 7 }));
     assert.deepEqual({ record: await store.get(id), counters: manager.counters }, before);
     assert.equal(changes, 0);
   });
@@ -137,13 +138,14 @@ describe('GameManager when saved changes are reported out of order', () => {
     const store = new LateReplyStore();
     const manager = new GameManager({ registry: new GameRegistry().register(alarmGame), store });
     const { id } = await manager.create('alarm');
-    const { key } = await manager.join(id, 'Solo');
+    const { key, game } = await manager.join(id, 'Solo');
+    assert.ok(game.status !== 'lobby');
     const versions: number[] = [];
     manager.onChange(id, (version) => versions.push(version));
 
     const release = store.hold();
-    const late = manager.move(id, key, older);
-    const { version } = await manager.move(id, key, newer);
+    const late = manager.move(id, key, older, game.phase);
+    const { version } = await moveNow(manager, id, key, newer);
     release();
     assert.equal((await late).version, version - 1);
     assert.deepEqual(versions, [version, version - 1]); // each change is still announced once

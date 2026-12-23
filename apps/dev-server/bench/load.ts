@@ -186,7 +186,7 @@ async function playOneGame(server: GameServer): Promise<void> {
         const start = performance.now();
         sentAt.set(view.version + 1, { at: start, by: me.playerId }); // each move adds exactly one version
         try {
-          await me.move({ cell });
+          await me.move({ cell }, view.phase);
           samples.move.push(performance.now() - start);
           movesMade++;
         } catch (e) {

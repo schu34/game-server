@@ -23,11 +23,6 @@ export type GameManagerOptions = {
 /** Running totals since the manager was created, for monitoring. */
 export type GameCounters = { created: number; started: number; finished: number; moves: number; deadlines: number };
 
-export type MoveOptions = {
-  /** Reject with CONFLICT unless the game is at exactly this version. Don't use for simultaneous-move games. */
-  expectedVersion?: number;
-};
-
 type Loaded = { record: GameRecord; definition: AnyGameDefinition };
 
 /** A deadline that couldn't be applied: how many times in a row, and when to try again. */
@@ -190,22 +185,24 @@ export class GameManager {
     return this.#toView(definition, record, result.playerId);
   }
 
-  async move(gameId: string, key: string | undefined, move: unknown, options: MoveOptions = {}): Promise<GameView> {
+  /**
+   * `expectedPhase` is the `phase` of the view the move was chosen from. If the game has moved on since, the
+   * move is rejected with CONFLICT.
+   */
+  async move(gameId: string, key: string | undefined, move: unknown, expectedPhase: number): Promise<GameView> {
     const { record, definition, result } = await this.#update(gameId, (record, definition) => {
       const player = this.#authenticate(record, key);
       if (record.status === 'lobby') throw new GameError(ErrorCode.CONFLICT, 'Game has not started');
       if (record.status === 'finished') throw new GameError(ErrorCode.CONFLICT, 'Game is finished');
 
-      // The deadline has passed but nothing has acted on it yet. Do that now, and refuse the move: it was meant
-      // for the state before, and in a game with rounds it would otherwise count for the next one.
+      // The deadline has passed but nothing has acted on it yet. Do that now, and refuse the move: nobody has
+      // seen the state after it, so the move was meant for the one before.
       const expired = this.#expire(definition, record);
       if (expired) return { next: expired, result: { playerId: player.id, late: true, parsedMove: null } };
 
-      if (options.expectedVersion !== undefined && options.expectedVersion !== record.version) {
-        throw new GameError(
-          ErrorCode.CONFLICT,
-          `Expected version ${options.expectedVersion} but game is at ${record.version}`,
-        );
+      // The same, when the game had already moved on: a deadline fired, or other players' moves ended the round.
+      if (expectedPhase !== phaseOf(definition, record)) {
+        throw new GameError(ErrorCode.CONFLICT, 'The game has moved on since this move was chosen');
       }
 
       const { state } = record; // narrowed to a started record by the status checks above
@@ -416,6 +413,7 @@ export class GameManager {
       activePlayers: record.status === 'active' ? definition.activePlayers(state) : [],
       deadline: record.deadline,
       now: this.#now().getTime(),
+      phase: phaseOf(definition, record),
       state: definition.view ? definition.view(state, viewer) : state,
     };
   }
@@ -444,6 +442,7 @@ export class GameManager {
       if (!next) return { next, result: { record, definition, result, changed: false } };
       const deadline = deadlineOf(definition, next);
       const saved: GameRecord = { ...next, version, deadline, updatedAt: this.#now().toISOString() };
+      if (saved.status !== 'lobby') phaseOf(definition, saved); // throws, saving nothing, if the game's is invalid
       return { next: saved, result: { record: saved, definition, result, changed: true } };
     });
     this.#deadlineFailures.delete(gameId);
@@ -457,6 +456,14 @@ export class GameManager {
     if (!definition) throw new GameError(ErrorCode.INTERNAL, `Game type "${record.type}" is no longer registered`);
     return definition;
   }
+}
+
+/** What a move must be made for to count now: see `GameDefinition.phase`. */
+function phaseOf(definition: AnyGameDefinition, record: StartedRecord): number {
+  if (!definition.phase) return record.version;
+  const phase = definition.phase(record.state);
+  if (!Number.isInteger(phase)) throw new TypeError(`${record.type}.phase returned ${phase}, which is not an integer`);
+  return phase;
 }
 
 /** When the game's time runs out, if it has a limit. Throws if the game returns anything but a time or null. */
