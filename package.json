@@ -17,6 +17,9 @@
     "demo:undercut": "node games/undercut/cli/play.ts",
     "demo:blackjack": "node games/blackjack/cli/play.ts",
     "bench": "node apps/dev-server/bench/load.ts",
+    "db:up": "docker compose up -d --wait",
+    "db:down": "docker compose down",
+    "db:reset": "docker compose down --volumes",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },
