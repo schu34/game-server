@@ -269,6 +269,7 @@ async function streamEvents(
     let lastSent = Number.isInteger(lastEventId) ? lastEventId : -1;
     let queue = Promise.resolve();
     let sent = 0;
+    let failed = false;
     const openedAt = performance.now();
     metrics.streamsOpen += 1;
     log.debug('stream opened');
@@ -277,7 +278,7 @@ async function streamEvents(
     const push = () => {
       queue = queue
         .then(async () => {
-          if (stream.aborted) return;
+          if (stream.aborted || failed) return;
           const game = await manager.get(gameId, key);
           if (stream.aborted || game.version <= lastSent) return;
           lastSent = game.version;
@@ -285,8 +286,11 @@ async function streamEvents(
           sent += 1;
         })
         .catch((err: unknown) => {
-          // Writing to a stream the client just closed fails; that's expected, not worth a warning.
-          if (!stream.aborted) log.warn({ err }, 'stream push failed');
+          if (stream.aborted) return; // the client has gone, so it doesn't matter
+          // The client would never know that it missed a change. End the stream, so that it reconnects and catches up.
+          log.warn({ err }, 'stream push failed');
+          failed = true;
+          stream.abort();
         });
     };
 
@@ -295,8 +299,14 @@ async function streamEvents(
     heartbeat.unref();
     push();
 
-    // Keep the stream open until the client goes away.
-    await new Promise<void>((resolve) => stream.onAbort(resolve));
+    // Keep the stream open until the client goes away, or a push fails. If the client left before the response
+    // began, Hono never reads the stream, so only the request's signal tells us.
+    const { signal } = c.req.raw;
+    await new Promise<void>((resolve) => {
+      stream.onAbort(resolve);
+      signal.addEventListener('abort', () => stream.abort(), { once: true });
+      if (signal.aborted) stream.abort();
+    });
     unsubscribe();
     clearInterval(heartbeat);
     metrics.streamsOpen -= 1;
