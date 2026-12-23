@@ -131,6 +131,9 @@ Player keys are issued once at join time; send them as `Authorization: Bearer <k
 | `POST /games/:id/moves` `{move, expectedPhase}` | key      | submit a move chosen from the view with that `phase`                                                               |
 | `GET /games/:id/events`                         | optional | SSE stream of game views: the player's with a key, else the spectator's (`id:` = version; honours `Last-Event-ID`) |
 
+A move can be at most 1,024 characters of JSON. The server keeps a log of each game's latest 1,000 moves with the game,
+for debugging.
+
 Errors are `{error: {code, message}}`: 400 invalid request/move, 401 bad key, 403 not your turn, 404, 409 wrong
 status, or the game has moved on since the move's `expectedPhase`.
 

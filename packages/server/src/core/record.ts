@@ -37,7 +37,7 @@ type GameRecordBase = {
    * `deadline(state)` on every change. This saved value is what counts; timers only make the server prompt.
    */
   readonly deadline: number | null;
-  /** Internal move log for replay/debugging. Never exposed via the API. */
+  /** Internal log of the latest moves (at most 1,000), for debugging. Never exposed via the API. */
   readonly moves: readonly MoveRecord[];
   readonly createdAt: string;
   readonly updatedAt: string;

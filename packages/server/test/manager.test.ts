@@ -334,3 +334,45 @@ describe('simultaneous moves (secret-pick)', () => {
     assert.deepEqual(state.pending, {}); // not counted for round 2
   });
 });
+
+describe('the move log', () => {
+  /** One player moves as often as they like. The game ignores anything else in the move. */
+  const endlessGame = defineGame<{ count: number }, null>({
+    type: 'endless',
+    minPlayers: 1,
+    maxPlayers: 1,
+    parseConfig: noConfig,
+    setup: () => ({ count: 0 }),
+    parseMove: () => ok(null),
+    applyMove: ({ count }) => ok({ count: count + 1 }),
+    activePlayers: () => ['p1'],
+    outcome: () => null,
+  });
+
+  async function start() {
+    const store = new MemoryStore();
+    const manager = new GameManager({ registry: new GameRegistry().register(endlessGame), store });
+    const { id } = await manager.create('endless');
+    const { key } = await manager.join(id, 'Solo');
+    return { store, manager, id, key };
+  }
+
+  it('accepts a move of up to 1,024 characters of JSON, and saves nothing for a longer one', async () => {
+    const { store, manager, id, key } = await start();
+    const moveOf = (length: number) => 'x'.repeat(length - 2); // plus two quotes
+    await moveNow(manager, id, key, moveOf(1024));
+    const before = await store.get(id);
+    await rejects(moveNow(manager, id, key, moveOf(1025)), ErrorCode.INVALID_MOVE);
+    assert.deepEqual(await store.get(id), before);
+  });
+
+  it('keeps only the latest 1,000 moves, while the game goes on', async () => {
+    const { store, manager, id, key } = await start();
+    for (let i = 1; i <= 1005; i++) await moveNow(manager, id, key, i);
+    const { moves } = (await store.get(id))!;
+    assert.equal(moves.length, 1000);
+    assert.equal(moves[0]!.move, 6);
+    assert.equal(moves.at(-1)!.move, 1005);
+    assert.deepEqual(stateOf(await manager.get(id)), { count: 1005 });
+  });
+});

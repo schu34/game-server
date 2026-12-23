@@ -32,6 +32,12 @@ type DeadlineFailure = { count: number; retryAt: number };
 type ArmedTimer = { version: number; timeout: NodeJS.Timeout };
 
 const MAX_NAME_LENGTH = 40;
+/**
+ * Limits on the move log. It is part of the record, which is loaded on every request, and a game may allow any number
+ * of moves (such as changing a decision). So without limits, one player could make a game ever slower to load.
+ */
+const MAX_MOVE_LENGTH = 1024; // characters of JSON
+const MAX_LOGGED_MOVES = 1000;
 /** setTimeout's ceiling (~24.8 days). Longer deadlines are re-checked when this fires. */
 const MAX_TIMER_MS = 2 ** 31 - 1;
 /** The longest wait before retrying a deadline that keeps failing. */
@@ -217,6 +223,10 @@ export class GameManager {
       } catch (error) {
         throw new GameError(ErrorCode.INVALID_MOVE, (error as Error).message);
       }
+      // The log keeps the move as it was sent, including anything that the game ignores.
+      if (JSON.stringify(moveJson).length > MAX_MOVE_LENGTH) {
+        throw new GameError(ErrorCode.INVALID_MOVE, `Move must be at most ${MAX_MOVE_LENGTH} characters of JSON`);
+      }
 
       const parsed = definition.parseMove(moveJson, state, player.id);
       if (!parsed.ok) throw new GameError(ErrorCode.INVALID_MOVE, parsed.error);
@@ -252,12 +262,13 @@ export class GameManager {
   ): StartedRecord {
     assertJson(state, `$state(${record.type}.${entry.kind === 'move' ? 'applyMove' : 'onDeadline'})`);
     const outcome = definition.outcome(state);
+    const logged: MoveRecord = { ...entry, version: record.version + 1, at: this.#now().toISOString() };
     return {
       ...record,
       state,
       outcome,
       status: outcome ? 'finished' : 'active',
-      moves: [...record.moves, { ...entry, version: record.version + 1, at: this.#now().toISOString() }],
+      moves: [...record.moves, logged].slice(-MAX_LOGGED_MOVES),
     };
   }
 
@@ -274,7 +285,7 @@ export class GameManager {
         gameId: record.id,
         type: record.type,
         outcome: record.outcome,
-        moves: record.moves.length,
+        moves: record.moves.length, // stops at MAX_LOGGED_MOVES
         durationMs: Date.parse(record.updatedAt) - Date.parse(record.createdAt),
       },
       'game finished',
