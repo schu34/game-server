@@ -22,25 +22,41 @@ function newRecord(): StartedRecord {
   };
 }
 
-const itemsOf = (record: GameRecord | undefined) => ((record as StartedRecord).state as { items: number[] }).items;
+const itemsOf = (record: GameRecord | undefined) =>
+  ((record as StartedRecord).state as { items: readonly number[] }).items;
 
-/** Append to the state. Edits the record in place, which `fn` is allowed to do. */
+/** The next version of the record, with an item added to its state. */
 function append(record: GameRecord, item: number): GameRecord {
-  itemsOf(record).push(item);
-  record.version += 1;
-  return record;
+  return { ...record, version: record.version + 1, state: { items: [...itemsOf(record), item] } } as StartedRecord;
+}
+
+/** Change a record in place, which the types forbid, to check that the stored copy is out of reach anyway. */
+function tamper(record: GameRecord, item: number): void {
+  (itemsOf(record) as number[]).push(item);
 }
 
 /** The behaviour every `GameStore` must have. Call it at the top level of a test file, once per implementation. */
 export function testStoreContract(name: string, createStore: () => GameStore | Promise<GameStore>): void {
-  async function setup() {
+  async function initStore() {
     const store = await createStore();
+    await store.init();
+    return store;
+  }
+
+  async function setup() {
+    const store = await initStore();
     const record = newRecord();
     await store.create(record);
     return { store, record, id: record.id };
   }
 
   describe(`GameStore contract: ${name}`, () => {
+    it('init can run again, also in parallel, and keeps the stored games', async () => {
+      const { store, record, id } = await setup();
+      await Promise.all([store.init(), store.init(), store.init()]);
+      assert.deepEqual(await store.get(id), record);
+    });
+
     it('creates, gets and lists games', async () => {
       const { store, record, id } = await setup();
       const other = newRecord();
@@ -58,7 +74,7 @@ export function testStoreContract(name: string, createStore: () => GameStore | P
     });
 
     it('only one of several parallel creates with the same id succeeds', async () => {
-      const store = await createStore();
+      const store = await initStore();
       const record = newRecord();
       const results = await Promise.allSettled(['a', 'b', 'c'].map((seed) => store.create({ ...record, seed })));
       assert.equal(results.filter((r) => r.status === 'fulfilled').length, 1);
@@ -77,7 +93,7 @@ export function testStoreContract(name: string, createStore: () => GameStore | P
     });
 
     it('update rejects a missing id with NOT_FOUND, without running fn or creating the game', async () => {
-      const store = await createStore();
+      const store = await initStore();
       const id = randomUUID();
       let ran = false;
       await assert.rejects(
@@ -132,8 +148,7 @@ export function testStoreContract(name: string, createStore: () => GameStore | P
     it('a throw rejects the update, leaves the record unchanged and does not block later updates', async () => {
       const { store, record, id } = await setup();
       const boom = new Error('boom');
-      const failed = store.update(id, (loaded) => {
-        append(loaded, 1);
+      const failed = store.update(id, () => {
         throw boom;
       });
       await assert.rejects(failed, (error: unknown) => error === boom);
@@ -145,10 +160,7 @@ export function testStoreContract(name: string, createStore: () => GameStore | P
 
     it('next: null saves nothing but still returns the result', async () => {
       const { store, record, id } = await setup();
-      const result = await store.update(id, (loaded) => {
-        append(loaded, 1); // even if fn edited its copy
-        return { next: null, result: 'unchanged' };
-      });
+      const result = await store.update(id, () => ({ next: null, result: 'unchanged' }));
       assert.equal(result, 'unchanged');
       assert.deepEqual(await store.get(id), record);
     });
@@ -172,21 +184,21 @@ export function testStoreContract(name: string, createStore: () => GameStore | P
       const { store, record, id } = await setup();
       const original = structuredClone(record);
 
-      append(record, 1); // what was passed to create
+      tamper(record, 1); // what was passed to create
       assert.deepEqual(await store.get(id), original);
 
-      append((await store.get(id))!, 2); // what get returned
+      tamper((await store.get(id))!, 2); // what get returned
       assert.deepEqual(await store.get(id), original);
 
       const leaked = await store.update(id, (loaded) => ({ next: null, result: loaded })); // what fn was given
-      append(leaked, 3);
+      tamper(leaked, 3);
       assert.deepEqual(await store.get(id), original);
 
       const saved = await store.update(id, (loaded) => {
         const next = append(loaded, 4);
         return { next, result: next }; // what fn returned
       });
-      append(saved, 5);
+      tamper(saved, 5);
       assert.deepEqual(itemsOf(await store.get(id)), [4]);
     });
   });

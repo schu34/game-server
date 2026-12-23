@@ -11,7 +11,7 @@ const logger = process.stdout.isTTY ? pino({ level }, pretty({ translateTime: 'H
 const { server, manager } = buildServer({ logger });
 
 // No-op with an empty MemoryStore, but required once games are restored from a snapshot or a DB.
-await manager.restoreTimers();
+await manager.init();
 
 server.listen(port, () => {
   logger.info(

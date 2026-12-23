@@ -11,6 +11,12 @@ export type GameUpdate<T> = { next: GameRecord | null; result: T };
  * Run `test/fixtures/store-contract.ts` against every implementation.
  */
 export interface GameStore {
+  /**
+   * Prepare the store for use, such as by creating tables. `GameManager.init` calls it at startup, before
+   * anything else. It must keep existing games, and be safe to run again or by several servers at once.
+   */
+  init(): Promise<void>;
+
   /** The latest saved record, as a copy the caller may keep. */
   get(id: string): Promise<GameRecord | undefined>;
 
@@ -20,6 +26,7 @@ export interface GameStore {
   /**
    * Atomically load a game, compute its next record and save it. No other update is lost or seen half-done.
    *
+   * - `fn` can't change the record it's given (the types are read-only); it returns a new one.
    * - `fn` is synchronous and may run more than once (a compare-and-set store retries it), so it must
    *   have no side effects. Only the last run's record is saved, and only its result is returned.
    * - `next: null` saves nothing. If `fn` throws, the update rejects with that error and saves nothing.
@@ -41,6 +48,8 @@ export interface GameStore {
 export class MemoryStore implements GameStore {
   readonly #data = new Map<string, string>();
 
+  async init(): Promise<void> {} // nothing to prepare
+
   async get(id: string): Promise<GameRecord | undefined> {
     const raw = this.#data.get(id);
     return raw === undefined ? undefined : (JSON.parse(raw) as GameRecord);
@@ -56,10 +65,9 @@ export class MemoryStore implements GameStore {
     const raw = this.#data.get(id);
     if (raw === undefined) throw new GameError(ErrorCode.NOT_FOUND, 'Game not found');
     const record = JSON.parse(raw) as GameRecord;
-    const { version } = record; // read first: `fn` may change the record in place
     const { next, result } = fn(record);
     if (next) {
-      assertValidUpdate(id, version, next);
+      assertValidUpdate(id, record.version, next);
       this.#data.set(id, JSON.stringify(next));
     }
     return result;

@@ -16,6 +16,8 @@ export class CasStore implements GameStore {
     this.#conflicts = conflicts;
   }
 
+  async init(): Promise<void> {}
+
   async get(id: string): Promise<GameRecord | undefined> {
     await null; // a round trip: other operations may run here
     return this.#read(id);
@@ -31,14 +33,13 @@ export class CasStore implements GameStore {
     for (let attempt = 0; ; attempt++) {
       const record = await this.get(id);
       if (!record) throw new GameError(ErrorCode.NOT_FOUND, 'Game not found');
-      const { version } = record;
 
       this.attempts += 1;
       const { next, result } = fn(record);
-      if (next) assertValidUpdate(id, version, next);
+      if (next) assertValidUpdate(id, record.version, next);
 
       await null;
-      if (attempt < this.#conflicts || this.#read(id)?.version !== version) continue;
+      if (attempt < this.#conflicts || this.#read(id)?.version !== record.version) continue;
       if (next) this.#data.set(id, JSON.stringify(next));
       return result;
     }

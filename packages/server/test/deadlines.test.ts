@@ -100,7 +100,7 @@ describe('deadlines (timing primitives)', () => {
     assert.equal((await manager.get(timed.id)).version, finished.version);
   });
 
-  it('restoreTimers re-arms deadlines for games loaded from a snapshot', async (t) => {
+  it('init re-arms deadlines for games loaded from a snapshot', async (t) => {
     const advance = useFakeTime(t);
     const registry = new GameRegistry().register(counterGame);
     const store = new MemoryStore();
@@ -109,13 +109,13 @@ describe('deadlines (timing primitives)', () => {
     original.close(); // simulate the old process going away
 
     const restored = new GameManager({ registry, store: MemoryStore.fromSnapshot(store.snapshot()) });
-    await restored.restoreTimers();
+    await restored.init();
     await advance(1000);
     assert.deepEqual(await turnOf(restored, id), ['p2']);
     restored.close();
   });
 
-  it('restoreTimers skips games whose type is no longer registered', async (t) => {
+  it('init skips games whose type is no longer registered', async (t) => {
     const advance = useFakeTime(t);
     const store = new MemoryStore();
     const original = new GameManager({
@@ -127,7 +127,7 @@ describe('deadlines (timing primitives)', () => {
     original.close();
 
     const restored = new GameManager({ registry: new GameRegistry().register(counterGame), store });
-    await restored.restoreTimers(); // must not throw on the stale game
+    await restored.init(); // must not throw on the stale game
     await advance(1000);
     assert.deepEqual(await turnOf(restored, id), ['p2']);
     restored.close();
@@ -143,7 +143,7 @@ describe('deadlines (timing primitives)', () => {
 
     t.mock.timers.setTime(T0 + 5000); // "downtime" past the deadline
     const restored = new GameManager({ registry, store });
-    await restored.restoreTimers();
+    await restored.init();
     await advance(0);
     assert.deepEqual(await turnOf(restored, id), ['p2']);
     restored.close();
