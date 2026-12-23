@@ -32,7 +32,7 @@ pnpm run db:up      # local Postgres in Docker (db:down stops it, db:reset also 
 | `games/two-thirds`               | POC simultaneous-decision game                                                                | `@gs/sdk`, `immer`                                                            |
 | `games/undercut`                 | Simultaneous card game: two-step rounds (pick a pair, then play one), cycles and eliminations | `@gs/sdk`, `immer` (its CLI demo also uses `@gs/client`, as a dev dependency) |
 | `games/blackjack`                | Turn-based card game with private hands, a hidden deck and a dealer                           | `@gs/sdk`, `immer` (its CLI demo also uses `@gs/client`, as a dev dependency) |
-| `apps/dev-server`                | Wires games into the server; load test in `bench/`                                            | `@gs/server`, the games, `pino`, `pino-pretty`                                |
+| `apps/dev-server`                | Wires games into the server; load test in `bench/`                                            | `@gs/server`, `@gs/store-postgres`, the games, `pino`, `pino-pretty`          |
 | `apps/tic-tac-toe-web`           | Experimental React UI for tic-tac-toe (Vite; `pnpm run dev:web`)                              | `@gs/client`, `@gs/sdk`, the game's types, `react`, `react-dom`               |
 
 The rules live in each package's `package.json`, and pnpm enforces them: a package can only resolve the
@@ -129,8 +129,16 @@ The store also provides the concurrency control, so the manager takes no locks:
 Deadline timers, change events, logs and counters run after the save, once per saved change. They are still
 per process: a server isn't told about changes that another process makes to a shared store.
 
-`PostgresStore` keeps one row per game in a `games` table, which it creates if needed. The dev server doesn't
-use it yet. To use it in a server of your own:
+`PostgresStore` keeps one row per game in a `games` table, which it creates if needed. The dev server picks
+its store from the `STORE` variable: `memory` (the default) or `postgres`, which also needs `DATABASE_URL`. It
+won't start if those are wrong or it can't connect, rather than fall back to memory and lose games:
+
+```
+pnpm run db:up
+STORE=postgres DATABASE_URL=postgres://postgres:postgres@localhost:5432/games pnpm run dev
+```
+
+To use it in a server of your own:
 
 ```ts
 const store = new PostgresStore({ poolConfig: { connectionString: process.env.DATABASE_URL }, logger });
@@ -139,7 +147,7 @@ await manager.init();
 // on shutdown, after closing the server: await store.close();
 ```
 
-Its tests need a real Postgres and are skipped without one, except in CI. `pnpm run db:up` starts one in
+The tests that use it need a real Postgres and are skipped without one, except in CI. `pnpm run db:up` starts one in
 Docker (`compose.yaml`). The tests use a temporary schema, so they leave its other data alone:
 
 ```
@@ -175,7 +183,8 @@ characters with control characters escaped, and a body is logged only if the ser
 the size limit isn't. Response bodies are never logged: the join response carries the player's key.
 
 Every 10 s (`statsIntervalMs`) the server logs a `stats` line: requests per second by status class,
-open streams, games started, finished and in progress, moves, event-loop utilization and delay, and memory.
+open streams, games started and finished, moves, event-loop utilization and delay, and memory. It counts only what
+this process did, so a game that started before a restart, or on another server, can finish without having started.
 Event-loop utilization near 1 means the server is saturated. Connections it never accepted don't show up in
 its logs at all, so watch utilization rather than waiting for errors.
 

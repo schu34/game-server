@@ -94,12 +94,12 @@ function logStats(logger: Logger, manager: GameManager, metrics: HttpMetrics, in
         requestsPerSec: Math.round(total / seconds),
         requests,
         streamsOpen: metrics.streamsOpen,
+        // What this process did. It can't tell how many games are in progress: one may start on another server.
         games: {
           started: games.started - last.games.started,
           finished: games.finished - last.games.finished,
           moves: games.moves - last.games.moves,
           deadlines: games.deadlines - last.games.deadlines,
-          inProgress: games.started - games.finished,
         },
         // Share of the interval the event loop was busy: near 1 means the server is saturated.
         eventLoopUtilization: Math.round(performance.eventLoopUtilization(last.elu).utilization * 100) / 100,

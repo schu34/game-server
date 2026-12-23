@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import type { AddressInfo } from 'node:net';
 import { after, before, describe, it } from 'node:test';
 import { ErrorCode, type GameView } from '@gs/sdk';
-import { createGameServer, GameRegistry } from '../src/index.ts';
+import { createGameServer, GameManager, GameRegistry, MemoryStore } from '../src/index.ts';
 import { counterGame, secretPickGame, type SecretPickState } from './fixtures/games.ts';
 import { LEVEL, captureLogger } from './fixtures/logger.ts';
 
@@ -341,5 +341,28 @@ describe('logging', () => {
       ],
     );
     assert.equal(streamLogs[1]!.sent, 1);
+  });
+});
+
+describe('the stats line', () => {
+  it('counts what this process did, even for a game that started on another server', async (t) => {
+    t.mock.timers.enable({ apis: ['setInterval'] });
+    const registry = new GameRegistry().register(counterGame);
+    const store = new MemoryStore();
+    const other = new GameManager({ registry, store });
+    const { id } = await other.create('counter', { target: 1 });
+    const ann = await other.join(id, 'Ann');
+    await other.join(id, 'Ben');
+    await other.start(id, ann.key);
+
+    const { logger, entries } = captureLogger();
+    const { server, manager } = createGameServer({ registry, store, logger, statsIntervalMs: 1000 });
+    t.after(() => server.close());
+    const end = await manager.move(id, ann.key, { add: 1 });
+    assert.equal(end.status, 'finished');
+    t.mock.timers.tick(1000);
+
+    const stats = entries.find((entry) => entry.msg === 'stats')!;
+    assert.deepEqual(stats.games, { started: 0, finished: 1, moves: 1, deadlines: 0 });
   });
 });
