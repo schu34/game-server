@@ -1,0 +1,101 @@
+import assert from 'node:assert/strict';
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { describe, it, type TestContext } from 'node:test';
+import { setTimeout as sleep } from 'node:timers/promises';
+import type { GameView } from '@gs/sdk';
+import { GameServer } from '../src/index.ts';
+
+/** A server that answers the nth connection (from 1) with `handle`. */
+async function serve(t: TestContext, handle: (n: number, res: ServerResponse, req: IncomingMessage) => void) {
+  const responses: ServerResponse[] = [];
+  const server = createServer((req, res) => {
+    responses.push(res);
+    handle(responses.length, res, req);
+  });
+  await new Promise<void>((resolve) => server.listen(0, resolve));
+  t.after(() => {
+    server.closeAllConnections();
+    server.close();
+  });
+  const games = new GameServer(`http://localhost:${(server.address() as AddressInfo).port}`);
+  return { spectator: games.spectate('g'), responses };
+}
+
+function sendState(res: ServerResponse, version: number): void {
+  if (!res.headersSent) res.writeHead(200, { 'content-type': 'text/event-stream' });
+  res.write(`id: ${version}\nevent: state\ndata: ${JSON.stringify({ version })}\n\n`);
+}
+
+async function until(condition: () => boolean): Promise<void> {
+  for (let i = 0; i < 200 && !condition(); i++) await sleep(10);
+  assert.ok(condition(), 'timed out');
+}
+
+describe('subscribe', { timeout: 10_000 }, () => {
+  it('reconnects from the last version when the connection goes silent', async (t) => {
+    const { spectator, responses } = await serve(t, (n, res, req) => {
+      if (n === 2) assert.equal(req.headers['last-event-id'], '1');
+      sendState(res, n);
+    });
+    const seen: number[] = [];
+    const errors: string[] = [];
+    const subscription = await spectator.subscribe((game: GameView) => seen.push(game.version), {
+      idleTimeoutMs: 100,
+      retryMs: 1,
+      onError: (error) => errors.push(error.message),
+    });
+    t.after(() => subscription.close()); // also if the test fails, so that the run can end
+    await until(() => seen.length === 2);
+    subscription.close();
+    await subscription.done;
+    assert.deepEqual(seen, [1, 2]);
+    assert.deepEqual(errors, ['Nothing received for 100 ms']);
+    await until(() => responses[0]!.destroyed); // the dead connection was given up
+  });
+
+  it('stays connected while heartbeats arrive', async (t) => {
+    const { spectator, responses } = await serve(t, (_, res) => {
+      sendState(res, 1);
+      const heartbeat = setInterval(() => res.write(': ping\n\n'), 50);
+      res.on('close', () => clearInterval(heartbeat));
+    });
+    const errors: Error[] = [];
+    const subscription = await spectator.subscribe(() => {}, {
+      idleTimeoutMs: 400,
+      retryMs: 1,
+      onError: (error) => errors.push(error),
+    });
+    t.after(() => subscription.close()); // also if the test fails, so that the run can end
+    await sleep(1000);
+    subscription.close();
+    await subscription.done;
+    assert.deepEqual(errors, []);
+    assert.equal(responses.length, 1);
+  });
+
+  it('gives up on a connection that is never answered', async (t) => {
+    const { spectator } = await serve(t, () => {});
+    await assert.rejects(
+      spectator.subscribe(() => {}, { idleTimeoutMs: 50 }),
+      /Nothing received for 50 ms/,
+    );
+  });
+
+  it('closes the connection when `onState` throws, before opening another', async (t) => {
+    const { spectator, responses } = await serve(t, (n, res) => sendState(res, n));
+    let calls = 0;
+    const subscription = await spectator.subscribe(
+      () => {
+        calls += 1;
+        if (calls === 1) throw new Error('a bug in the UI');
+      },
+      { retryMs: 1 },
+    );
+    t.after(() => subscription.close()); // also if the test fails, so that the run can end
+    await until(() => calls === 2 && responses[0]!.destroyed);
+    subscription.close();
+    await subscription.done;
+    await until(() => responses[1]!.destroyed);
+  });
+});

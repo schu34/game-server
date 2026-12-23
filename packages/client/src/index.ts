@@ -52,6 +52,11 @@ export type SubscribeOptions = {
   onError?(error: GameClientError | Error): void;
   /** Wait between reconnect attempts, in ms. Default 1000. */
   retryMs?: number;
+  /**
+   * Reconnect if nothing arrives for this long, in ms: the connection is probably dead, as after a laptop sleeps or
+   * changes network. Must be longer than the server's heartbeat (15 s by default). Default 45,000.
+   */
+  idleTimeoutMs?: number;
 };
 
 /** The calls that aren't about one game, and the way to get the objects that are. */
@@ -130,27 +135,44 @@ export class Spectator<TState extends Json = Json> {
    * Resolves once connected; rejects if the first connection fails (say, the game doesn't exist).
    */
   async subscribe(onState: (game: GameView<TState>) => void, options: SubscribeOptions = {}): Promise<Subscription> {
-    const retryMs = options.retryMs ?? 1000;
+    const { retryMs = 1000, idleTimeoutMs = 45_000 } = options;
     let closed = false;
     let lastVersion = -1;
     let controller = new AbortController();
     let wake: () => void = () => {};
+    let idleTimer: ReturnType<typeof setTimeout> | undefined;
 
+    /** Something arrived, or a connection was started: give the server `idleTimeoutMs` from now to send more. */
+    const resetIdleTimer = () => {
+      clearTimeout(idleTimer);
+      const error = new Error(`Nothing received for ${idleTimeoutMs} ms`);
+      idleTimer = setTimeout(() => controller.abort(error), idleTimeoutMs);
+    };
+    const disconnect = () => {
+      clearTimeout(idleTimer);
+      controller.abort();
+    };
     const deliver = (game: GameView<TState>) => {
       if (closed || game.version <= lastVersion) return;
       lastVersion = game.version;
       onState(game);
     };
-    const connect = () => {
+    const connect = async () => {
       controller = new AbortController();
-      return openStream(this.baseUrl, this.key, this.gameId, lastVersion, controller.signal);
+      resetIdleTimer();
+      try {
+        return await openStream(this.baseUrl, this.key, this.gameId, lastVersion, controller.signal);
+      } catch (error) {
+        clearTimeout(idleTimer);
+        throw error;
+      }
     };
 
     let stream = await connect(); // the first connection's errors go to the caller
     const done = (async () => {
       for (;;) {
         try {
-          await readEvents(stream, (event) => {
+          await readEvents(stream, resetIdleTimer, (event) => {
             if (event.event === 'state') deliver(JSON.parse(event.data) as GameView<TState>);
           });
           if (closed) return;
@@ -158,6 +180,8 @@ export class Spectator<TState extends Json = Json> {
         } catch (error) {
           if (closed) return;
           options.onError?.(error as Error);
+        } finally {
+          disconnect(); // it may still be open, if `onState` threw
         }
 
         // Reconnect until it works, the error is permanent, or we're closed.
@@ -182,7 +206,7 @@ export class Spectator<TState extends Json = Json> {
     return {
       close: () => {
         closed = true;
-        controller.abort();
+        disconnect();
         wake();
       },
       done,
@@ -264,8 +288,15 @@ async function openStream(
 
 type SseEvent = { event: string; data: string; id?: string };
 
-/** Read SSE events until the stream ends. A plain reader loop, so it works where streams aren't async-iterable. */
-async function readEvents(body: ReadableStream<Uint8Array>, onEvent: (event: SseEvent) => void): Promise<void> {
+/**
+ * Read SSE events until the stream ends. `onData` is called whenever anything arrives, heartbeats included.
+ * A plain reader loop, so it works where streams aren't async-iterable.
+ */
+async function readEvents(
+  body: ReadableStream<Uint8Array>,
+  onData: () => void,
+  onEvent: (event: SseEvent) => void,
+): Promise<void> {
   const reader = body.getReader();
   const decoder = new TextDecoder();
   let buffer = '';
@@ -273,6 +304,7 @@ async function readEvents(body: ReadableStream<Uint8Array>, onEvent: (event: Sse
     for (;;) {
       const { value, done } = await reader.read();
       if (done) return;
+      onData();
       buffer += decoder.decode(value, { stream: true }).replace(/\r\n?/g, '\n');
       let boundary: number;
       while ((boundary = buffer.indexOf('\n\n')) !== -1) {
