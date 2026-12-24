@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
-import type { AddressInfo } from 'node:net';
-import { after, before, describe, it } from 'node:test';
+import { once } from 'node:events';
+import { connect, type AddressInfo } from 'node:net';
+import { after, before, describe, it, type TestContext } from 'node:test';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { ErrorCode, type GameView } from '@gs/sdk';
 import { createGameServer, GameManager, GameRegistry, MemoryStore } from '../src/index.ts';
 import { counterGame, secretPickGame, type SecretPickState } from './fixtures/games.ts';
@@ -236,6 +238,71 @@ describe('SSE', () => {
     assert.equal(resolved.data.status, 'finished');
     assert.deepEqual((resolved.data.state as SecretPickState).history, [{ p1: 8, p2: 3 }]);
     stream.close();
+  });
+});
+
+describe('SSE when something goes wrong', () => {
+  /** Reads wait for `delay` and fail while `broken`, as with a database. */
+  class SlowStore extends MemoryStore {
+    delay = 0;
+    broken = false;
+    override async get(id: string) {
+      if (this.delay) await sleep(this.delay);
+      if (this.broken) throw new Error('database down');
+      return super.get(id);
+    }
+  }
+
+  async function setup(t: TestContext) {
+    const store = new SlowStore();
+    const { logger, entries } = captureLogger();
+    const registry = new GameRegistry().register(counterGame);
+    const { server, manager } = createGameServer({ registry, store, logger });
+    await new Promise<void>((resolve) => server.listen(0, resolve));
+    t.after(() => {
+      server.closeAllConnections();
+      server.close();
+    });
+    const { id } = await manager.create('counter');
+    const { port } = server.address() as AddressInfo;
+    const count = (msg: string) => entries.filter((e) => e.msg === msg).length;
+    const until = async (condition: () => boolean) => {
+      for (let i = 0; i < 200 && !condition(); i++) await sleep(10);
+      assert.ok(condition(), 'timed out');
+    };
+    return { store, manager, id, port, count, until };
+  }
+
+  it('closes a stream whose client left before it opened', async (t) => {
+    const { store, id, port, count, until } = await setup(t);
+    store.delay = 100;
+    const socket = connect(port, 'localhost');
+    await once(socket, 'connect');
+    socket.write(`GET /games/${id}/events HTTP/1.1\r\nHost: localhost\r\n\r\n`);
+    await sleep(30); // the server is now reading the game
+    socket.destroy();
+    await until(() => count('stream opened') === 1);
+    await until(() => count('stream closed') === 1);
+  });
+
+  it('ends the stream when a push fails, so that the client reconnects and catches up', async (t) => {
+    const { store, manager, id, port, count, until } = await setup(t);
+    const events = `http://localhost:${port}/games/${id}/events`;
+    const reader = (await fetch(events)).body!.getReader();
+    await reader.read(); // the current state
+
+    store.broken = true;
+    await manager.join(id, 'Ann');
+    const { done } = await reader.read();
+    assert.equal(done, true);
+    await until(() => count('stream closed') === 1);
+    assert.equal(count('stream push failed'), 1);
+
+    store.broken = false;
+    const again = await fetch(events, { headers: { 'last-event-id': '0' } });
+    const next = again.body!.getReader();
+    assert.match(new TextDecoder().decode((await next.read()).value), /"Ann"/);
+    await next.cancel();
   });
 });
 
