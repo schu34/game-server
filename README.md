@@ -52,17 +52,40 @@ throwaway fixture games (`packages/server/test/fixtures`), never against a real 
 A game is pure functions over JSON state (`GameDefinition<TState, TMove, TConfig>` in `packages/sdk/src/index.ts`):
 
 - `setup({ players, config, seed, now })` → initial state
-- `parseMove(input, state, player)` → `ok(move)` | `err(message)` — validates an untrusted move from a client into a typed `TMove`
+- `parseMove(input, state, player)` → `ok(move)` | `err(message)` | `notYourTurn()` — validates an untrusted move from a
+  client into a typed `TMove`. It gets every player's moves, so it also decides whose turn it is (the helpers below do
+  that for you)
 - `applyMove(state, move, player, { now })` → `ok(nextState)` | `err(message)` — applies a parsed move; the main transition
-- `activePlayers(state)` → who may act now (several players = a simultaneous phase)
+- `activePlayers(state)` → who the game is waiting for (several players = a simultaneous phase). It informs clients, and
+  doesn't decide who may move
 - `outcome(state)` → `null` | `{ winners }` | `{ draw: true }`
 - `view?(state, viewer)` → redacted state. **Required for any game with hidden information** (example: `games/blackjack`).
 - `parseConfig(input)` → validated config (`undefined` if none was sent); use `noConfig` if the game takes none
 - `deadline?(state)` / `onDeadline?(state, { now })` → timing primitives (below)
 - `phase?(state)` → which turn or round it is, so late moves can be refused (below); only needed if several players
-  can act at once
+  can act at once, or someone can act out of turn
 
 Register the game in `apps/dev-server/src/app.ts`.
+
+### One player at a time: `defineTurnBasedGame`
+
+Most games with a turn order can use this helper (`packages/sdk/src/turn-based.ts`, example: `games/tic-tac-toe`).
+Write `turn(state)`, which says whose turn it is, instead of `activePlayers`. Everyone else's moves are rejected, so
+`parseMove` is only called for the player whose turn it is.
+
+If some moves are allowed out of turn, such as resigning or answering a draw offer, use `defineGame` and check in
+`parseMove`:
+
+```ts
+parseMove(input, state, player): Result<Move> {
+  if (isResignation(input)) return ok({ resign: true });
+  if (player !== state.turn) return notYourTurn();
+  // …
+}
+```
+
+Such a game should also define `phase` (below), or an out-of-turn move would invalidate the one the other player is
+choosing. Counting the moves made in turn works.
 
 ### Everyone decides at once: `defineSimultaneousGame`
 
@@ -74,8 +97,8 @@ For games with no turn order, where every player decides and then all decisions 
 
 The helper handles the rest: it collects decisions in any order, hides pending decisions from other players and
 spectators, tracks who it's waiting on, and resolves when the last decision arrives. Options: `allowRevision`
-(change your decision until the round resolves; off by default), `deciders` (e.g. leave out eliminated players),
-and `timeLimitMs` (see below). Clients see `{ round, decided, waitingOn, yourDecision, roundDeadline, game }`.
+(change your decision until the round resolves; off by default, and the round doesn't wait for you to),
+`deciders` (e.g. leave out eliminated players), and `timeLimitMs` (see below). Clients see `{ round, decided, waitingOn, yourDecision, roundDeadline, game }`.
 
 The engine has no special support for this; the helper produces an ordinary `GameDefinition`. You can still
 write a simultaneous game by hand (see `secretPickGame` in the server test fixtures).
@@ -89,8 +112,8 @@ from, as `expectedPhase`. If they differ, the move gets a 409.
 
 - By default the phase is the game's version, which changes with every move.
 - With `defineSimultaneousGame` it is the round, so that players deciding at the same time don't conflict.
-- A simultaneous game written by hand defines `phase(state)`. It must never return to an earlier value once moves made
-  for that one should no longer count, and it's public.
+- A game written by hand where players can act at the same time, or out of turn, defines `phase(state)`.
+  It must never return to an earlier value once moves made for that one should no longer count, and it's public.
 
 ### Timing primitives
 

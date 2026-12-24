@@ -1,5 +1,5 @@
 import { produce } from 'immer';
-import { defineGame, err, ok, type Outcome, type PlayerId, type Result } from '@gs/sdk';
+import { defineTurnBasedGame, err, ok, type Outcome, type PlayerId, type Result } from '@gs/sdk';
 
 export type Mark = 'X' | 'O';
 export type Cell = Mark | null;
@@ -58,7 +58,7 @@ function outcome(state: TicTacToeState): Outcome | null {
   return state.board.every((cell) => cell !== null) ? { draw: true } : null;
 }
 
-export const ticTacToe = defineGame<TicTacToeState, TicTacToeMove, TicTacToeConfig>({
+export const ticTacToe = defineTurnBasedGame<TicTacToeState, TicTacToeMove, TicTacToeConfig>({
   type: 'tic-tac-toe',
   minPlayers: 2,
   maxPlayers: 2,
@@ -94,9 +94,7 @@ export const ticTacToe = defineGame<TicTacToeState, TicTacToeMove, TicTacToeConf
     );
   },
 
-  activePlayers(state) {
-    return outcome(state) ? [] : [state.turn];
-  },
+  turn: (state) => state.turn,
 
   outcome,
 
