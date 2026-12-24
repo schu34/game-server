@@ -148,6 +148,11 @@ describe('defineSimultaneousGame', () => {
     }
     assert.deepEqual(game.outcome(state), { draw: true });
     assert.deepEqual(game.activePlayers(state), []);
+    assert.equal(decide(game, state, 'a', 1).ok, false);
+
+    const view = game.view!(state, 'a') as SimultaneousView<number>;
+    assert.deepEqual([view.deciders, view.decided, view.waitingOn], [[], [], []]);
+    assert.equal(view.round, 2); // the last round, not one that will never be played
   });
 
   describe('time limits', () => {

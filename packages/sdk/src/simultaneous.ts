@@ -82,8 +82,9 @@ export type SimultaneousState<TState extends Json, TDecision extends Json> = {
 
 /** What clients see. Other players' pending decisions are never included. */
 export type SimultaneousView<TDecision extends Json> = {
+  /** 1-based. Stays at the last round once the game is over. */
   round: number;
-  /** Players who must decide this round. */
+  /** Players who must decide this round. Empty once the game is over, as are `decided` and `waitingOn`. */
   deciders: PlayerId[];
   /** Deciders who have submitted (public, so everyone can see who we're waiting on). */
   decided: PlayerId[];
@@ -99,7 +100,10 @@ export function defineSimultaneousGame<TState extends Json, TDecision extends Js
 ): GameDefinition<SimultaneousState<TState, TDecision>, TDecision, TConfig> {
   type State = SimultaneousState<TState, TDecision>;
 
-  const deciders = (state: State) => (spec.deciders ? spec.deciders(state.game, state.players) : state.players);
+  const deciders = (state: State) => {
+    if (spec.outcome(state.game)) return [];
+    return spec.deciders ? spec.deciders(state.game, state.players) : state.players;
+  };
   const undecided = (state: State) => deciders(state).filter((p) => !(p in state.decisions));
   const roundDeadline = (state: State): number | null => {
     if (spec.outcome(state.game)) return null;
@@ -111,7 +115,7 @@ export function defineSimultaneousGame<TState extends Json, TDecision extends Js
     const round = state.round;
     const missing = undecided(state);
     const game = spec.resolve(state.game, state.decisions, { now, round, missing, timedOut });
-    return { ...state, game, round: round + 1, roundStartedAt: now, decisions: {} };
+    return { ...state, game, round: spec.outcome(game) ? round : round + 1, roundStartedAt: now, decisions: {} };
   };
 
   const definition: GameDefinition<State, TDecision, TConfig> = {
@@ -135,7 +139,7 @@ export function defineSimultaneousGame<TState extends Json, TDecision extends Js
       return { ok: true, value: undecided(next).length === 0 ? resolveRound(next, ctx.now, false) : next };
     },
 
-    activePlayers: (state) => (spec.outcome(state.game) ? [] : undecided(state)),
+    activePlayers: undecided,
 
     // Not the version: that also changes with each decision, so players deciding together would conflict.
     phase: (state) => state.round,
