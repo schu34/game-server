@@ -54,6 +54,26 @@ describe('subscribe', { timeout: 10_000 }, () => {
     await until(() => responses[0]!.destroyed); // the dead connection was given up
   });
 
+  it('says when the stream is back, even if nothing changed meanwhile', async (t) => {
+    const { spectator, responses } = await serve(t, (n, res) => {
+      if (n === 1) sendState(res, 1);
+      else res.writeHead(200, { 'content-type': 'text/event-stream' }).flushHeaders(); // nothing new to send
+    });
+    const events: string[] = [];
+    const subscription = await spectator.subscribe(() => events.push('state'), {
+      retryMs: 1,
+      onError: () => events.push('error'),
+      onReconnect: () => events.push('reconnected'),
+    });
+    t.after(() => subscription.close()); // also if the test fails, so that the run can end
+    await until(() => events.length === 1);
+    responses[0]!.destroy();
+    await until(() => events.length === 3);
+    subscription.close();
+    await subscription.done;
+    assert.deepEqual(events, ['state', 'error', 'reconnected']);
+  });
+
   it('stays connected while heartbeats arrive', async (t) => {
     const { spectator, responses } = await serve(t, (_, res) => {
       sendState(res, 1);

@@ -134,7 +134,7 @@ export function useGame<TState extends Json, TMove extends Json>(
           setError(null);
           accept(next);
         },
-        { onError: setError },
+        { onError: setError, onReconnect: () => setError(null) },
       )
       .then(
         (subscription) => (closed ? subscription.close() : close.push(subscription.close)),
