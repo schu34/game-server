@@ -43,7 +43,7 @@ const MAX_TIMER_MS = 2 ** 31 - 1;
 const MAX_RETRY_MS = 10 * 60_000;
 
 /**
- * Transport-agnostic game orchestration: lifecycle, auth, turn enforcement,
+ * Transport-agnostic game orchestration: lifecycle, auth, late-move checks,
  * deadline timers, and change notification. Knows nothing about any specific game.
  */
 export class GameManager {
@@ -211,17 +211,14 @@ export class GameManager {
       }
 
       const { state } = record; // narrowed to a started record by the status checks above
-      if (!definition.activePlayers(state).includes(player.id)) {
-        throw new GameError(ErrorCode.NOT_YOUR_TURN, 'It is not your turn');
-      }
-
+      // The game decides whether this player may make this move now, turn included.
       const parsed = definition.parseMove(move, state, player.id);
-      if (!parsed.ok) throw new GameError(ErrorCode.INVALID_MOVE, parsed.error);
+      if (!parsed.ok) throw new GameError(parsed.code ?? ErrorCode.INVALID_MOVE, parsed.error);
       const parsedMove = parsed.value;
       assertJson(parsedMove, `$move(${record.type}.parseMove)`);
 
       const applied = definition.applyMove(state, parsedMove, player.id, { now: this.#now().getTime() });
-      if (!applied.ok) throw new GameError(ErrorCode.INVALID_MOVE, applied.error);
+      if (!applied.ok) throw new GameError(applied.code ?? ErrorCode.INVALID_MOVE, applied.error);
 
       // Save what the game understood, not what was sent: the client may have put anything else in the request.
       const entry = { kind: 'move', player: player.id, move: parsedMove } as const;

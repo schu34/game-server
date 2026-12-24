@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import type { Result } from '@gs/sdk';
+import { notYourTurn, type Result } from '@gs/sdk';
 import { ticTacToe, type TicTacToeState } from '../src/index.ts';
 
 const setup = (turnTimeMs: number | null = null, now = 0) =>
@@ -47,6 +47,10 @@ describe('tic-tac-toe rules', () => {
     }
     const taken = ticTacToe.parseMove({ cell: 4 }, state, 'p2');
     assert.deepEqual(taken, { ok: false, error: 'Cell 4 is already taken' });
+  });
+
+  it('rejects a move out of turn', () => {
+    assert.deepEqual(ticTacToe.parseMove({ cell: 0 }, play([4]), 'p1'), notYourTurn());
   });
 
   it('has no turn limit unless configured', () => {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { defineGame, err, ErrorCode, noConfig, ok, type GameView } from '@gs/sdk';
+import { defineGame, err, ErrorCode, noConfig, notYourTurn, ok, type GameView } from '@gs/sdk';
 import { GameError, GameManager, GameRegistry, MemoryStore } from '../src/index.ts';
 import { counterGame, secretPickGame, type CounterState, type SecretPickState } from './fixtures/games.ts';
 import { moveNow } from './fixtures/move-now.ts';
@@ -277,6 +277,39 @@ describe('serialization', () => {
     const manager = new GameManager({ registry: new GameRegistry().register(leaky) });
     const game = await manager.create('leaky');
     await assert.rejects(manager.join(game.id, 'Solo'), /Date object, which is not JSON/);
+  });
+});
+
+describe('moves out of turn', () => {
+  // Only the player on turn can pass, but anyone can resign. The phase counts passes, as chess would count moves.
+  const resignable = defineGame<{ passes: number; resigned: string | null }, 'pass' | 'resign'>({
+    type: 'resignable',
+    minPlayers: 2,
+    maxPlayers: 2,
+    parseConfig: noConfig,
+    setup: () => ({ passes: 0, resigned: null }),
+    parseMove(input, state, player) {
+      if (input === 'resign') return ok('resign');
+      if (player !== `p${(state.passes % 2) + 1}`) return notYourTurn();
+      return input === 'pass' ? ok('pass') : err('Move must be "pass" or "resign"');
+    },
+    applyMove: (state, move, player) =>
+      ok(move === 'resign' ? { ...state, resigned: player } : { ...state, passes: state.passes + 1 }),
+    phase: (state) => state.passes,
+    activePlayers: (state) => [`p${(state.passes % 2) + 1}`],
+    outcome: (state) => (state.resigned ? { winners: [state.resigned === 'p1' ? 'p2' : 'p1'] } : null),
+  });
+
+  it('leaves it to the game which moves a player may make when it is not their turn', async () => {
+    const manager = new GameManager({ registry: new GameRegistry().register(resignable) });
+    const { id } = await manager.create('resignable');
+    await manager.join(id, 'Ann');
+    const ben = await manager.join(id, 'Ben');
+    assert.deepEqual(ben.game.activePlayers, ['p1']);
+
+    await rejects(manager.move(id, ben.key, 'pass', 0), ErrorCode.NOT_YOUR_TURN);
+    const end = await manager.move(id, ben.key, 'resign', 0);
+    assert.deepEqual(end.outcome, { winners: ['p1'] });
   });
 });
 
