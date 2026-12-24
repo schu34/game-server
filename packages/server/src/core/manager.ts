@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { EventEmitter } from 'node:events';
-import { ErrorCode, type GameView, type Json, type JoinResponse, type PlayerId } from '@gs/sdk';
+import { ErrorCode, type GameView, type JoinResponse, type PlayerId } from '@gs/sdk';
 import { findPlayerByKey, issueKey } from './auth.ts';
 import { GameError } from './errors.ts';
 import { assertJson } from './json.ts';
@@ -33,10 +33,9 @@ type ArmedTimer = { version: number; timeout: NodeJS.Timeout };
 
 const MAX_NAME_LENGTH = 40;
 /**
- * Limits on the move log. It is part of the record, which is loaded on every request, and a game may allow any number
- * of moves (such as changing a decision). So without limits, one player could make a game ever slower to load.
+ * How many moves the log keeps. It is part of the record, which is loaded on every request, and a game may allow any
+ * number of moves (such as changing a decision). So without a limit, one player could make a game ever slower to load.
  */
-const MAX_MOVE_LENGTH = 1024; // characters of JSON
 const MAX_LOGGED_MOVES = 1000;
 /** setTimeout's ceiling (~24.8 days). Longer deadlines are re-checked when this fires. */
 const MAX_TIMER_MS = 2 ** 31 - 1;
@@ -216,27 +215,18 @@ export class GameManager {
         throw new GameError(ErrorCode.NOT_YOUR_TURN, 'It is not your turn');
       }
 
-      let moveJson: Json;
-      try {
-        assertJson(move, '$move');
-        moveJson = move;
-      } catch (error) {
-        throw new GameError(ErrorCode.INVALID_MOVE, (error as Error).message);
-      }
-      // The log keeps the move as it was sent, including anything that the game ignores.
-      if (JSON.stringify(moveJson).length > MAX_MOVE_LENGTH) {
-        throw new GameError(ErrorCode.INVALID_MOVE, `Move must be at most ${MAX_MOVE_LENGTH} characters of JSON`);
-      }
-
-      const parsed = definition.parseMove(moveJson, state, player.id);
+      const parsed = definition.parseMove(move, state, player.id);
       if (!parsed.ok) throw new GameError(ErrorCode.INVALID_MOVE, parsed.error);
+      const parsedMove = parsed.value;
+      assertJson(parsedMove, `$move(${record.type}.parseMove)`);
 
-      const applied = definition.applyMove(state, parsed.value, player.id, { now: this.#now().getTime() });
+      const applied = definition.applyMove(state, parsedMove, player.id, { now: this.#now().getTime() });
       if (!applied.ok) throw new GameError(ErrorCode.INVALID_MOVE, applied.error);
 
-      const entry = { kind: 'move', player: player.id, move: moveJson } as const;
+      // Save what the game understood, not what was sent: the client may have put anything else in the request.
+      const entry = { kind: 'move', player: player.id, move: parsedMove } as const;
       const next = this.#transition(definition, record, applied.value, entry);
-      return { next, result: { playerId: player.id, late: false, parsedMove: parsed.value as unknown } };
+      return { next, result: { playerId: player.id, late: false, parsedMove } };
     });
 
     if (result.late) {

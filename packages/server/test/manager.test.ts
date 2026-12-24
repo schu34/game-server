@@ -336,14 +336,14 @@ describe('simultaneous moves (secret-pick)', () => {
 });
 
 describe('the move log', () => {
-  /** One player moves as often as they like. The game ignores anything else in the move. */
-  const endlessGame = defineGame<{ count: number }, null>({
+  /** One player moves as often as they like. */
+  const endlessGame = defineGame<{ count: number }, { n: number }>({
     type: 'endless',
     minPlayers: 1,
     maxPlayers: 1,
     parseConfig: noConfig,
     setup: () => ({ count: 0 }),
-    parseMove: () => ok(null),
+    parseMove: (input) => ok({ n: (input as { n: number }).n }),
     applyMove: ({ count }) => ok({ count: count + 1 }),
     activePlayers: () => ['p1'],
     outcome: () => null,
@@ -357,22 +357,34 @@ describe('the move log', () => {
     return { store, manager, id, key };
   }
 
-  it('accepts a move of up to 1,024 characters of JSON, and saves nothing for a longer one', async () => {
+  it('saves the move as the game parsed it, without anything else the client sent', async () => {
     const { store, manager, id, key } = await start();
-    const moveOf = (length: number) => 'x'.repeat(length - 2); // plus two quotes
-    await moveNow(manager, id, key, moveOf(1024));
+    await moveNow(manager, id, key, { n: 7, padding: 'x'.repeat(10_000) });
+    const { moves } = (await store.get(id))!;
+    assert.deepEqual(
+      moves.map(({ player, move }) => [player, move]),
+      [['p1', { n: 7 }]],
+    );
+  });
+
+  it('rejects a game whose parseMove returns something other than JSON, and saves nothing', async () => {
+    const store = new MemoryStore();
+    const leaky = { ...endlessGame, parseMove: () => ok({ n: new Date() as never }) };
+    const manager = new GameManager({ registry: new GameRegistry().register(leaky), store });
+    const { id } = await manager.create('endless');
+    const { key } = await manager.join(id, 'Solo');
     const before = await store.get(id);
-    await rejects(moveNow(manager, id, key, moveOf(1025)), ErrorCode.INVALID_MOVE);
+    await assert.rejects(moveNow(manager, id, key, { n: 1 }), /parseMove\).*Date object, which is not JSON/);
     assert.deepEqual(await store.get(id), before);
   });
 
   it('keeps only the latest 1,000 moves, while the game goes on', async () => {
     const { store, manager, id, key } = await start();
-    for (let i = 1; i <= 1005; i++) await moveNow(manager, id, key, i);
+    for (let i = 1; i <= 1005; i++) await moveNow(manager, id, key, { n: i });
     const { moves } = (await store.get(id))!;
     assert.equal(moves.length, 1000);
-    assert.equal(moves[0]!.move, 6);
-    assert.equal(moves.at(-1)!.move, 1005);
+    assert.deepEqual(moves[0]!.move, { n: 6 });
+    assert.deepEqual(moves.at(-1)!.move, { n: 1005 });
     assert.deepEqual(stateOf(await manager.get(id)), { count: 1005 });
   });
 });
