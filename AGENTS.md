@@ -114,7 +114,8 @@ weaken a failing test to get there; fix the cause, or say plainly that you could
      pinned like any other dependency. Flat state can keep using spreads.
 4. **Validate in `parseMove` / `parseDecision`,** both shape and legality in the current state (for
    example, that the cell is empty). They return `err(message)` and never throw. `applyMove` then
-   receives a typed move. Annotate the return type of every parse function, `parseConfig` included,
+   receives a typed move. Return only the fields the move needs, never `input` itself: the parsed move is
+   saved with the game. Annotate the return type of every parse function, `parseConfig` included,
    even when it's written inline (`parseMove(input, state): Result<Move>`). Without it, a mistyped
    field is reported on the function's first line or where it's passed to `defineGame`, not at the
    `return`.

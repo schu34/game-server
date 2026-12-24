@@ -11,6 +11,7 @@ export type MoveRecord = {
   /** 'move' = a player's move; 'deadline' = the server ran the game's onDeadline. */
   readonly kind: 'move' | 'deadline';
   readonly player: PlayerId | null;
+  /** The move as the game's `parseMove` returned it, not as the client sent it. Null for a deadline. */
   readonly move: Json;
   /** Game version after this move was applied. */
   readonly version: number;
@@ -19,7 +20,7 @@ export type MoveRecord = {
 
 /**
  * Fields shared by every game record. A full record is the serializable record of one game. This is what a GameStore persists.
- * It contains secrets (key hashes, raw moves, unredacted state) and must never
+ * It contains secrets (key hashes, moves, unredacted state) and must never
  * be sent to clients directly — use GameManager views instead.
  *
  * Read-only all the way down: to change a game, build a new record.
@@ -37,7 +38,7 @@ type GameRecordBase = {
    * `deadline(state)` on every change. This saved value is what counts; timers only make the server prompt.
    */
   readonly deadline: number | null;
-  /** Internal move log for replay/debugging. Never exposed via the API. */
+  /** Internal log of the latest moves (at most 1,000), for debugging. Never exposed via the API. */
   readonly moves: readonly MoveRecord[];
   readonly createdAt: string;
   readonly updatedAt: string;

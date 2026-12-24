@@ -44,11 +44,11 @@ export type TransitionContext = {
 
 /**
  * @typeParam TState  The game's JSON-serializable state.
- * @typeParam TMove   A validated move, as produced by `parseMove`. Needn't be JSON:
- *                    the server stores the raw input, not this value.
+ * @typeParam TMove   A validated move, as produced by `parseMove`. JSON, because the server
+ *                    saves it in the game's move log.
  * @typeParam TConfig The game's validated config, as produced by `parseConfig`.
  */
-export interface GameDefinition<TState extends Json = Json, TMove = Json, TConfig extends Json = Json> {
+export interface GameDefinition<TState extends Json = Json, TMove extends Json = Json, TConfig extends Json = Json> {
   /** Unique identifier, e.g. "tic-tac-toe". */
   type: string;
   minPlayers: number;
@@ -67,6 +67,7 @@ export interface GameDefinition<TState extends Json = Json, TMove = Json, TConfi
    * Validate an untrusted move from a client and turn it into a typed `TMove`.
    * Check both its shape and whether it's legal in this state (e.g. the cell is empty).
    * An error becomes a 400 response, and `applyMove` is not called.
+   * Return only the fields the move needs, not `input` itself: the result is saved with the game.
    *
    * The server only calls this when `player` is in `activePlayers(state)`.
    */
@@ -129,7 +130,7 @@ export interface GameDefinition<TState extends Json = Json, TMove = Json, TConfi
 }
 
 /** Identity helper that gives you type inference when defining a game. */
-export function defineGame<TState extends Json, TMove = Json, TConfig extends Json = Json>(
+export function defineGame<TState extends Json, TMove extends Json = Json, TConfig extends Json = Json>(
   definition: GameDefinition<TState, TMove, TConfig>,
 ): GameDefinition<TState, TMove, TConfig> {
   return definition;
