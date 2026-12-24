@@ -50,6 +50,11 @@ export type SubscribeOptions = {
    * after a 401 or 404, which end the subscription.
    */
   onError?(error: GameClientError | Error): void;
+  /**
+   * Called when the stream is back after dropping. `onState` follows only if the game changed in the meantime, so
+   * use this to clear a "connection lost" message.
+   */
+  onReconnect?(): void;
   /** Wait between reconnect attempts, in ms. Default 1000. */
   retryMs?: number;
   /**
@@ -170,8 +175,9 @@ export class Spectator<TState extends Json = Json> {
 
     let stream = await connect(); // the first connection's errors go to the caller
     const done = (async () => {
-      for (;;) {
+      for (let reconnected = false; ; reconnected = true) {
         try {
+          if (reconnected && !closed) options.onReconnect?.();
           await readEvents(stream, resetIdleTimer, (event) => {
             if (event.event === 'state') deliver(JSON.parse(event.data) as GameView<TState>);
           });
