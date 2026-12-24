@@ -441,6 +441,7 @@ export class GameManager {
       const deadline = deadlineOf(definition, next);
       const saved: GameRecord = { ...next, version, deadline, updatedAt: this.#now().toISOString() };
       if (saved.status !== 'lobby') phaseOf(definition, saved); // throws, saving nothing, if the game's is invalid
+      assertCanGoOn(definition, saved);
       return { next: saved, result: { record: saved, definition, result, changed: true } };
     });
     this.#deadlineFailures.delete(gameId);
@@ -462,6 +463,19 @@ function phaseOf(definition: AnyGameDefinition, record: StartedRecord): number {
   const phase = definition.phase(record.state);
   if (!Number.isInteger(phase)) throw new TypeError(`${record.type}.phase returned ${phase}, which is not an integer`);
   return phase;
+}
+
+/**
+ * Throws if a game isn't over but is waiting for nobody and has no deadline, so nothing would ever move it on.
+ * It can't tell whether the players it's waiting for have a legal move.
+ */
+function assertCanGoOn(definition: AnyGameDefinition, record: GameRecord): void {
+  if (record.status !== 'active' || record.deadline !== null) return;
+  const ids = new Set(record.players.map(({ id }) => id));
+  if (definition.activePlayers(record.state).some((id) => ids.has(id))) return;
+  throw new Error(
+    `${record.type} isn't over, but activePlayers names no player in the game, and it has no deadline (game ${record.id}); nothing was saved`,
+  );
 }
 
 /** When the game's time runs out, if it has a limit. Throws if the game returns anything but a time or null. */
