@@ -15,7 +15,8 @@ export function assertJson(value: unknown, path = '$', seen = new Set<object>())
   if (seen.has(value)) throw new TypeError(`${path} is a circular reference`);
   seen.add(value);
   if (Array.isArray(value)) {
-    value.forEach((item, i) => assertJson(item, `${path}[${i}]`, seen));
+    // Not forEach, which skips holes, as in `new Array(9)`. JSON turns them into nulls.
+    for (let i = 0; i < value.length; i++) assertJson(value[i], `${path}[${i}]`, seen);
   } else {
     const proto = Object.getPrototypeOf(value);
     if (proto !== Object.prototype && proto !== null) {
