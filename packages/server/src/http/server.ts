@@ -20,7 +20,7 @@ export type GameServerOptions = {
   store?: GameStore;
   /** Max JSON request body size in bytes. Default 64 KiB. */
   maxBodyBytes?: number;
-  /** SSE heartbeat interval in ms. Default 15s. */
+  /** SSE heartbeat interval in ms. Default 15s. Clients take a silent stream for dead: see `idleTimeoutMs` in `@gs/client`. */
   heartbeatMs?: number;
   /** Where requests, game events and errors are logged. Default: JSON on stdout at LOG_LEVEL (see `defaultLogger`). */
   logger?: Logger;
