@@ -137,7 +137,9 @@ weaken a failing test to get there; fix the cause, or say plainly that you could
    against `Json`.
 9. **Test the rules directly** in `test/rules.test.ts`: call `parseConfig`, `setup`, then
    `parseMove` and `applyMove` in that order, as the server does. Cover wins, draws, illegal moves,
-   turn order and every branch of `view`. Game tests need only `@gs/sdk` and `node:*`.
+   turn order and every branch of `view`. If a player can be left without a legal move (stalemate, a forced
+   pass), test that too: the server can't tell, and the game would wait for them forever.
+   Game tests need only `@gs/sdk` and `node:*`.
 10. **Wire it up** in `apps/dev-server`: add the package to its `package.json` as `workspace:*`, register it in
     `src/app.ts`, and add an end-to-end test under `apps/dev-server/test/` that plays a game over
     HTTP with `@gs/client`.
