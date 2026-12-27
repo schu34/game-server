@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { defineGame, err, ErrorCode, noConfig, notYourTurn, ok, type GameView } from '@gs/sdk';
 import { GameError, GameManager, GameRegistry, MemoryStore } from '../src/index.ts';
+import { assertJson } from '../src/core/json.ts';
 import { counterGame, secretPickGame, type CounterState, type SecretPickState } from './fixtures/games.ts';
 import { moveNow } from './fixtures/move-now.ts';
 
@@ -277,6 +278,17 @@ describe('serialization', () => {
     const manager = new GameManager({ registry: new GameRegistry().register(leaky) });
     const game = await manager.create('leaky');
     await assert.rejects(manager.join(game.id, 'Solo'), /Date object, which is not JSON/);
+  });
+
+  it('rejects state with array holes, which JSON would turn into nulls', () => {
+    assert.throws(() => assertJson({ board: new Array(9) }), /\$\.board\[0\] is an empty array slot/);
+    assertJson({ board: new Array(9).fill(null) });
+  });
+
+  it('rejects holes in nested arrays', () => {
+    const board = [[null, null], new Array(2)];
+    assert.throws(() => assertJson({ board }), /\$\.board\[1\]\[0\] is an empty array slot/);
+    assertJson({ board: [[null, null], new Array(2).fill(null)] });
   });
 });
 

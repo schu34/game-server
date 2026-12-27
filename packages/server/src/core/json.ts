@@ -15,7 +15,16 @@ export function assertJson(value: unknown, path = '$', seen = new Set<object>())
   if (seen.has(value)) throw new TypeError(`${path} is a circular reference`);
   seen.add(value);
   if (Array.isArray(value)) {
-    value.forEach((item, i) => assertJson(item, `${path}[${i}]`, seen));
+    // Not forEach, which skips holes.
+    for (let i = 0; i < value.length; i++) {
+      if (!(i in value)) {
+        throw new TypeError(
+          `${path}[${i}] is an empty array slot, which JSON would turn into null. ` +
+            'Fill the array first, e.g. new Array(9).fill(null)',
+        );
+      }
+      assertJson(value[i], `${path}[${i}]`, seen);
+    }
   } else {
     const proto = Object.getPrototypeOf(value);
     if (proto !== Object.prototype && proto !== null) {
