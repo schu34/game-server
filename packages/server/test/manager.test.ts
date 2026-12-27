@@ -281,8 +281,14 @@ describe('serialization', () => {
   });
 
   it('rejects state with array holes, which JSON would turn into nulls', () => {
-    assert.throws(() => assertJson({ board: new Array(9) }), /\$\.board\[0\] is a undefined/);
+    assert.throws(() => assertJson({ board: new Array(9) }), /\$\.board\[0\] is an empty array slot/);
     assertJson({ board: new Array(9).fill(null) });
+  });
+
+  it('rejects holes in nested arrays', () => {
+    const board = [[null, null], new Array(2)];
+    assert.throws(() => assertJson({ board }), /\$\.board\[1\]\[0\] is an empty array slot/);
+    assertJson({ board: [[null, null], new Array(2).fill(null)] });
   });
 });
 
