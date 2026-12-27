@@ -1,5 +1,6 @@
 import { createGameServer, GameRegistry, type GameServerOptions } from '@gs/server';
 import { blackjack } from '@gs/game-blackjack';
+import { connectFour } from '@gs/game-connect-four';
 import { liarsDice } from '@gs/game-liars-dice';
 import { ticTacToe } from '@gs/game-tic-tac-toe';
 import { twoThirds } from '@gs/game-two-thirds';
@@ -12,7 +13,8 @@ export function buildRegistry(): GameRegistry {
     .register(twoThirds)
     .register(undercut)
     .register(blackjack)
-    .register(liarsDice);
+    .register(liarsDice)
+    .register(connectFour);
 }
 
 export function buildServer(options: Omit<GameServerOptions, 'registry'> = {}) {

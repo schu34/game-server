@@ -190,6 +190,9 @@ importers:
       '@gs/game-blackjack':
         specifier: workspace:*
         version: link:../../games/blackjack
+      '@gs/game-connect-four':
+        specifier: workspace:*
+        version: link:../../games/connect-four
       '@gs/game-liars-dice':
         specifier: workspace:*
         version: link:../../games/liars-dice
@@ -271,6 +274,12 @@ importers:
       '@gs/client':
         specifier: workspace:*
         version: link:../../packages/client
+
+  games/connect-four:
+    dependencies:
+      '@gs/sdk':
+        specifier: workspace:*
+        version: link:../../packages/sdk
 
   games/liars-dice:
     dependencies:
