@@ -47,7 +47,7 @@ export type Subscription = {
 export type SubscribeOptions = {
   /**
    * Called when the stream drops or a reconnect fails. Reconnecting continues afterwards, except
-   * after a 401 or 404, which end the subscription.
+   * after a 401 or 404, which end the subscription. Also called if `onReconnect` throws; the stream then stays open.
    */
   onError?(error: GameClientError | Error): void;
   /**
@@ -162,6 +162,14 @@ export class Spectator<TState extends Json = Json> {
       lastVersion = game.version;
       onState(game);
     };
+    // The stream is fine even if the callback throws. Dropping it would call this again after every reconnect, forever.
+    const reportReconnect = () => {
+      try {
+        options.onReconnect?.();
+      } catch (error) {
+        options.onError?.(error as Error);
+      }
+    };
     const connect = async () => {
       controller = new AbortController();
       resetIdleTimer();
@@ -177,7 +185,7 @@ export class Spectator<TState extends Json = Json> {
     const done = (async () => {
       for (let reconnected = false; ; reconnected = true) {
         try {
-          if (reconnected && !closed) options.onReconnect?.();
+          if (reconnected && !closed) reportReconnect();
           await readEvents(stream, resetIdleTimer, (event) => {
             if (event.event === 'state') deliver(JSON.parse(event.data) as GameView<TState>);
           });

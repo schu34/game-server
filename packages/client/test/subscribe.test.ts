@@ -74,6 +74,31 @@ describe('subscribe', { timeout: 10_000 }, () => {
     assert.deepEqual(events, ['state', 'error', 'reconnected']);
   });
 
+  it('keeps the stream open when `onReconnect` throws', async (t) => {
+    const { spectator, responses } = await serve(t, (n, res) => {
+      if (n === 1) sendState(res, 1);
+      else res.writeHead(200, { 'content-type': 'text/event-stream' }).flushHeaders();
+    });
+    const seen: number[] = [];
+    const errors: string[] = [];
+    const subscription = await spectator.subscribe((game: GameView) => seen.push(game.version), {
+      retryMs: 1,
+      onError: (error) => errors.push(error.message),
+      onReconnect: () => {
+        throw new Error('a bug in the UI');
+      },
+    });
+    t.after(() => subscription.close()); // also if the test fails, so that the run can end
+    await until(() => seen.length === 1);
+    responses[0]!.destroy();
+    await until(() => errors.includes('a bug in the UI'));
+    sendState(responses[1]!, 2); // still being read
+    await until(() => seen.length === 2);
+    subscription.close();
+    await subscription.done;
+    assert.equal(responses.length, 2);
+  });
+
   it('stays connected while heartbeats arrive', async (t) => {
     const { spectator, responses } = await serve(t, (_, res) => {
       sendState(res, 1);
