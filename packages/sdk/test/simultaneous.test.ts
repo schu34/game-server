@@ -4,6 +4,7 @@ import {
   defineSimultaneousGame,
   err,
   noConfig,
+  notYourTurn,
   ok,
   type Result,
   type SimultaneousState,
@@ -99,14 +100,13 @@ describe('defineSimultaneousGame', () => {
     const game = sumGame();
     const state = unwrap(decide(game, start(game), 'a', 1));
     assert.deepEqual(game.activePlayers(state), ['b', 'c']);
-    const again = decide(game, state, 'a', 9);
-    assert.equal(again.ok, false);
+    assert.deepEqual(decide(game, state, 'a', 9), notYourTurn('You have already decided this round'));
   });
 
   it('allowRevision lets players change their mind until the round resolves', () => {
     const game = sumGame({ allowRevision: true });
     let state = unwrap(decide(game, start(game), 'a', 1));
-    assert.deepEqual(game.activePlayers(state), ['a', 'b', 'c']); // a may still act
+    assert.deepEqual(game.activePlayers(state), ['b', 'c']); // not waiting for a, who may still change it
     state = unwrap(decide(game, state, 'a', 9));
     state = unwrap(decide(game, state, 'b', 0));
     state = unwrap(decide(game, state, 'c', 0));
@@ -133,6 +133,7 @@ describe('defineSimultaneousGame', () => {
     let state = start(game);
     state = { ...state, game: { ...state.game, eliminated: ['b'] } };
     assert.deepEqual(game.activePlayers(state), ['a', 'c']);
+    assert.deepEqual(decide(game, state, 'b', 1), notYourTurn('You have nothing to decide this round'));
     state = unwrap(decide(game, state, 'a', 1));
     state = unwrap(decide(game, state, 'c', 1));
     assert.equal(state.round, 2); // resolved without b
@@ -147,6 +148,11 @@ describe('defineSimultaneousGame', () => {
     }
     assert.deepEqual(game.outcome(state), { draw: true });
     assert.deepEqual(game.activePlayers(state), []);
+    assert.equal(decide(game, state, 'a', 1).ok, false);
+
+    const view = game.view!(state, 'a') as SimultaneousView<number>;
+    assert.deepEqual([view.deciders, view.decided, view.waitingOn], [[], [], []]);
+    assert.equal(view.round, 2); // the last round, not one that will never be played
   });
 
   describe('time limits', () => {

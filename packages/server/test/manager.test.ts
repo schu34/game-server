@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { defineGame, err, ErrorCode, noConfig, ok, type GameView } from '@gs/sdk';
+import { defineGame, err, ErrorCode, noConfig, notYourTurn, ok, type GameView } from '@gs/sdk';
 import { GameError, GameManager, GameRegistry, MemoryStore } from '../src/index.ts';
+import { assertJson } from '../src/core/json.ts';
 import { counterGame, secretPickGame, type CounterState, type SecretPickState } from './fixtures/games.ts';
 import { moveNow } from './fixtures/move-now.ts';
 
@@ -271,12 +272,119 @@ describe('serialization', () => {
       setup: () => ({ when: new Date() as never }),
       parseMove: () => ok(null),
       applyMove: (s) => ok(s),
-      activePlayers: () => [],
+      activePlayers: () => ['p1'],
       outcome: () => null,
     });
     const manager = new GameManager({ registry: new GameRegistry().register(leaky) });
     const game = await manager.create('leaky');
     await assert.rejects(manager.join(game.id, 'Solo'), /Date object, which is not JSON/);
+  });
+
+  it('rejects state with array holes, which JSON would turn into nulls', () => {
+    assert.throws(() => assertJson({ board: new Array(9) }), /\$\.board\[0\] is an empty array slot/);
+    assertJson({ board: new Array(9).fill(null) });
+  });
+
+  it('rejects holes in nested arrays', () => {
+    const board = [[null, null], new Array(2)];
+    assert.throws(() => assertJson({ board }), /\$\.board\[1\]\[0\] is an empty array slot/);
+    assertJson({ board: [[null, null], new Array(2).fill(null)] });
+  });
+
+  // `waiting` lists who the game waits for; a move replaces it.
+  type WaitingState = { waiting: string[]; at: number | null };
+  const waitingGame = defineGame<WaitingState, string[], WaitingState>({
+    type: 'waiting',
+    minPlayers: 1,
+    maxPlayers: 1,
+    parseConfig: (input) => ok(input as WaitingState),
+    setup: ({ config }) => config,
+    parseMove: (input) => ok(input as string[]),
+    applyMove: (state, waiting) => ok({ ...state, waiting }),
+    activePlayers: (state) => state.waiting,
+    outcome: () => null,
+    deadline: (state) => state.at,
+    onDeadline: () => ({ waiting: [], at: null }),
+  });
+  const startWaiting = async (config: WaitingState, now = () => new Date(0)) => {
+    const store = new MemoryStore();
+    const manager = new GameManager({ registry: new GameRegistry().register(waitingGame), store, now });
+    const { id } = await manager.create('waiting', config);
+    return { manager, store, id, join: () => manager.join(id, 'Solo') };
+  };
+
+  it('refuses a change that leaves a game waiting for nobody, and saves nothing', async () => {
+    for (const at of [null, 1000]) {
+      // Having a deadline makes no difference.
+      const unstartable = await startWaiting({ waiting: [], at });
+      await assert.rejects(unstartable.join(), /activePlayers names no player/);
+      assert.equal((await unstartable.manager.get(unstartable.id)).status, 'lobby');
+    }
+
+    const { manager, id, join } = await startWaiting({ waiting: ['p1'], at: null });
+    const { key } = await join();
+    for (const waiting of [[], ['p9']]) {
+      const before = await manager.get(id);
+      await assert.rejects(moveNow(manager, id, key, waiting), /activePlayers names no player/);
+      assert.equal((await manager.get(id)).version, before.version);
+    }
+    await moveNow(manager, id, key, ['p1']); // the player can still make a different move
+  });
+
+  it('refuses a deadline that leaves a game waiting for nobody', async (t) => {
+    let now = 0;
+    const { manager, id, join } = await startWaiting({ waiting: ['p1'], at: 1000 }, () => new Date(now));
+    t.after(() => manager.close());
+    const { key } = await join();
+    now = 1000;
+    await assert.rejects(moveNow(manager, id, key, ['p1']), /activePlayers names no player/);
+    assert.equal((await manager.get(id)).deadline, 1000);
+  });
+});
+
+describe('moves out of turn', () => {
+  // Only the player on turn can pass, but anyone can resign. The phase counts passes, as chess would count moves.
+  const resignable = defineGame<{ passes: number; resigned: string | null }, 'pass' | 'resign'>({
+    type: 'resignable',
+    minPlayers: 2,
+    maxPlayers: 2,
+    parseConfig: noConfig,
+    setup: () => ({ passes: 0, resigned: null }),
+    parseMove(input, state, player) {
+      if (input === 'resign') return ok('resign');
+      if (player !== `p${(state.passes % 2) + 1}`) return notYourTurn();
+      return input === 'pass' ? ok('pass') : err('Move must be "pass" or "resign"');
+    },
+    applyMove: (state, move, player) =>
+      ok(move === 'resign' ? { ...state, resigned: player } : { ...state, passes: state.passes + 1 }),
+    phase: (state) => state.passes,
+    activePlayers: (state) => [`p${(state.passes % 2) + 1}`],
+    outcome: (state) => (state.resigned ? { winners: [state.resigned === 'p1' ? 'p2' : 'p1'] } : null),
+  });
+
+  it('leaves it to the game which moves a player may make when it is not their turn', async () => {
+    const manager = new GameManager({ registry: new GameRegistry().register(resignable) });
+    const { id } = await manager.create('resignable');
+    await manager.join(id, 'Ann');
+    const ben = await manager.join(id, 'Ben');
+    assert.deepEqual(ben.game.activePlayers, ['p1']);
+
+    await rejects(manager.move(id, ben.key, 'pass', 0), ErrorCode.NOT_YOUR_TURN);
+    const end = await manager.move(id, ben.key, 'resign', 0);
+    assert.deepEqual(end.outcome, { winners: ['p1'] });
+  });
+
+  it('reports any other error code from a game as an invalid move', async () => {
+    for (const code of [ErrorCode.UNAUTHORIZED, 'MADE_UP']) {
+      const failure = { ok: false, error: 'no', code: code as typeof ErrorCode.NOT_YOUR_TURN } as const;
+      for (const broken of [{ parseMove: () => failure }, { applyMove: () => failure }]) {
+        const manager = new GameManager({ registry: new GameRegistry().register({ ...resignable, ...broken }) });
+        const { id } = await manager.create('resignable');
+        const ann = await manager.join(id, 'Ann');
+        await manager.join(id, 'Ben');
+        await rejects(manager.move(id, ann.key, 'pass', 0), ErrorCode.INVALID_MOVE);
+      }
+    }
   });
 });
 

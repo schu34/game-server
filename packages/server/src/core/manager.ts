@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { EventEmitter } from 'node:events';
-import { ErrorCode, type GameView, type JoinResponse, type PlayerId } from '@gs/sdk';
+import { ErrorCode, type Failure, type GameView, type JoinResponse, type PlayerId } from '@gs/sdk';
 import { findPlayerByKey, issueKey } from './auth.ts';
 import { GameError } from './errors.ts';
 import { assertJson } from './json.ts';
@@ -43,7 +43,7 @@ const MAX_TIMER_MS = 2 ** 31 - 1;
 const MAX_RETRY_MS = 10 * 60_000;
 
 /**
- * Transport-agnostic game orchestration: lifecycle, auth, turn enforcement,
+ * Transport-agnostic game orchestration: lifecycle, auth, late-move checks,
  * deadline timers, and change notification. Knows nothing about any specific game.
  */
 export class GameManager {
@@ -211,17 +211,14 @@ export class GameManager {
       }
 
       const { state } = record; // narrowed to a started record by the status checks above
-      if (!definition.activePlayers(state).includes(player.id)) {
-        throw new GameError(ErrorCode.NOT_YOUR_TURN, 'It is not your turn');
-      }
-
+      // The game decides whether this player may make this move now, turn included.
       const parsed = definition.parseMove(move, state, player.id);
-      if (!parsed.ok) throw new GameError(ErrorCode.INVALID_MOVE, parsed.error);
+      if (!parsed.ok) throw moveError(parsed);
       const parsedMove = parsed.value;
       assertJson(parsedMove, `$move(${record.type}.parseMove)`);
 
       const applied = definition.applyMove(state, parsedMove, player.id, { now: this.#now().getTime() });
-      if (!applied.ok) throw new GameError(ErrorCode.INVALID_MOVE, applied.error);
+      if (!applied.ok) throw moveError(applied);
 
       // Save what the game understood, not what was sent: the client may have put anything else in the request.
       const entry = { kind: 'move', player: player.id, move: parsedMove } as const;
@@ -444,6 +441,7 @@ export class GameManager {
       const deadline = deadlineOf(definition, next);
       const saved: GameRecord = { ...next, version, deadline, updatedAt: this.#now().toISOString() };
       if (saved.status !== 'lobby') phaseOf(definition, saved); // throws, saving nothing, if the game's is invalid
+      assertCanGoOn(definition, saved);
       return { next: saved, result: { record: saved, definition, result, changed: true } };
     });
     this.#deadlineFailures.delete(gameId);
@@ -459,12 +457,30 @@ export class GameManager {
   }
 }
 
+/** Why a game refused a move. The game's `code` isn't trusted: any other would become the wrong HTTP status. */
+function moveError({ code, error }: Failure): GameError {
+  return new GameError(code === ErrorCode.NOT_YOUR_TURN ? code : ErrorCode.INVALID_MOVE, error);
+}
+
 /** What a move must be made for to count now: see `GameDefinition.phase`. */
 function phaseOf(definition: AnyGameDefinition, record: StartedRecord): number {
   if (!definition.phase) return record.version;
   const phase = definition.phase(record.state);
   if (!Number.isInteger(phase)) throw new TypeError(`${record.type}.phase returned ${phase}, which is not an integer`);
   return phase;
+}
+
+/**
+ * Throws if a game isn't over but is waiting for nobody. That's a bug in the game, even if it has a deadline.
+ * It can't tell whether the players it's waiting for have a legal move.
+ */
+function assertCanGoOn(definition: AnyGameDefinition, record: GameRecord): void {
+  if (record.status !== 'active') return;
+  const ids = new Set(record.players.map(({ id }) => id));
+  if (definition.activePlayers(record.state).some((id) => ids.has(id))) return;
+  throw new Error(
+    `${record.type} isn't over, but activePlayers names no player in the game (game ${record.id}); nothing was saved`,
+  );
 }
 
 /** When the game's time runs out, if it has a limit. Throws if the game returns anything but a time or null. */

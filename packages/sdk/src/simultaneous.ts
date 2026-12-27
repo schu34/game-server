@@ -7,7 +7,16 @@
  * keeping them hidden, knowing who is still undecided, optional revisions, and
  * optional per-round time limits. The server needs no special support for it.
  */
-import type { GameDefinition, Json, Outcome, PlayerId, Result, SetupContext, TransitionContext } from './index.ts';
+import {
+  notYourTurn,
+  type GameDefinition,
+  type Json,
+  type Outcome,
+  type PlayerId,
+  type Result,
+  type SetupContext,
+  type TransitionContext,
+} from './index.ts';
 
 export type Decisions<TDecision extends Json> = { [player: PlayerId]: TDecision };
 
@@ -73,8 +82,9 @@ export type SimultaneousState<TState extends Json, TDecision extends Json> = {
 
 /** What clients see. Other players' pending decisions are never included. */
 export type SimultaneousView<TDecision extends Json> = {
+  /** 1-based. Stays at the last round once the game is over. */
   round: number;
-  /** Players who must decide this round. */
+  /** Players who must decide this round. Empty once the game is over, as are `decided` and `waitingOn`. */
   deciders: PlayerId[];
   /** Deciders who have submitted (public, so everyone can see who we're waiting on). */
   decided: PlayerId[];
@@ -90,7 +100,10 @@ export function defineSimultaneousGame<TState extends Json, TDecision extends Js
 ): GameDefinition<SimultaneousState<TState, TDecision>, TDecision, TConfig> {
   type State = SimultaneousState<TState, TDecision>;
 
-  const deciders = (state: State) => (spec.deciders ? spec.deciders(state.game, state.players) : state.players);
+  const deciders = (state: State) => {
+    if (spec.outcome(state.game)) return [];
+    return spec.deciders ? spec.deciders(state.game, state.players) : state.players;
+  };
   const undecided = (state: State) => deciders(state).filter((p) => !(p in state.decisions));
   const roundDeadline = (state: State): number | null => {
     if (spec.outcome(state.game)) return null;
@@ -102,7 +115,7 @@ export function defineSimultaneousGame<TState extends Json, TDecision extends Js
     const round = state.round;
     const missing = undecided(state);
     const game = spec.resolve(state.game, state.decisions, { now, round, missing, timedOut });
-    return { ...state, game, round: round + 1, roundStartedAt: now, decisions: {} };
+    return { ...state, game, round: spec.outcome(game) ? round : round + 1, roundStartedAt: now, decisions: {} };
   };
 
   const definition: GameDefinition<State, TDecision, TConfig> = {
@@ -116,8 +129,8 @@ export function defineSimultaneousGame<TState extends Json, TDecision extends Js
     },
 
     parseMove(input, state, player) {
-      if (player in state.decisions && !spec.allowRevision)
-        return { ok: false, error: 'You have already decided this round' };
+      if (!deciders(state).includes(player)) return notYourTurn('You have nothing to decide this round');
+      if (player in state.decisions && !spec.allowRevision) return notYourTurn('You have already decided this round');
       return spec.parseDecision(input, state.game, player);
     },
 
@@ -126,10 +139,7 @@ export function defineSimultaneousGame<TState extends Json, TDecision extends Js
       return { ok: true, value: undecided(next).length === 0 ? resolveRound(next, ctx.now, false) : next };
     },
 
-    activePlayers(state) {
-      if (spec.outcome(state.game)) return [];
-      return spec.allowRevision ? deciders(state) : undecided(state);
-    },
+    activePlayers: undecided,
 
     // Not the version: that also changes with each decision, so players deciding together would conflict.
     phase: (state) => state.round,
