@@ -110,15 +110,23 @@ describe('undercut end to end (two-step simultaneous rounds over HTTP + SSE)', (
   });
 
   it('a decision timer picks and plays for players who run out of time', async (t) => {
-    const { id, players } = await newGame(3, { cycles: 1, decisionTimeMs: 150 });
+    // The clock only moves when told to, so a slow machine can't make p1 late. `setTimeout` stays real: see the
+    // round timer test in two-thirds.e2e.test.ts.
+    t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+    const decisionTimeMs = 150;
+    const { id, players } = await newGame(3, { cycles: 1, decisionTimeMs });
     const spectator = await spectate(id);
     t.after(() => spectator.close()); // even if the test fails: an open stream would keep the run from ending
 
     await moveNow(players[0]!, { pick: [1, 2] });
+    t.mock.timers.tick(decisionTimeMs - 1);
+    assert.equal(sim((await players[0]!.get())!).game.step, 'pick'); // there is still time
+    t.mock.timers.tick(1);
     const revealed = await spectator.until((g) => sim(g).game.step === 'play');
     assert.deepEqual(sim(revealed).game.pairs, { p1: [1, 2], p2: [7, 8], p3: [7, 8] });
 
     await moveNow(players[0]!, { play: 1 });
+    t.mock.timers.tick(decisionTimeMs);
     const scored = await spectator.until((g) => sim(g).game.history.length === 1);
     const [result] = sim(scored).game.history;
     assert.deepEqual(result!.played, { p1: 1, p2: 8, p3: 8 });
