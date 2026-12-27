@@ -42,12 +42,3 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: ${{ matrix.run }}
-
-  # One stable check to mark as required in branch protection; it passes only if every check above did.
-  ci:
-    name: CI
-    if: always()
-    needs: check
-    runs-on: ubuntu-latest
-    steps:
-      - run: test "${{ needs.check.result }}" = success
