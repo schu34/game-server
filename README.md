@@ -57,8 +57,8 @@ A game is pure functions over JSON state (`GameDefinition<TState, TMove, TConfig
   that for you)
 - `applyMove(state, move, player, { now })` → `ok(nextState)` | `err(message)` — applies a parsed move; the main transition
 - `activePlayers(state)` → who the game is waiting for (several players = a simultaneous phase). It informs clients, and
-  doesn't decide who may move. Until the game is over it must name someone, unless there is a deadline: the server
-  refuses to save a game that nothing would ever move on
+  doesn't decide who may move. Until the game is over it must name at least one player, even if there is a
+  deadline: the server refuses to save a game that is waiting for nobody
 - `outcome(state)` → `null` | `{ winners }` | `{ draw: true }`
 - `view?(state, viewer)` → redacted state. **Required for any game with hidden information** (example: `games/blackjack`).
 - `parseConfig(input)` → validated config (`undefined` if none was sent); use `noConfig` if the game takes none

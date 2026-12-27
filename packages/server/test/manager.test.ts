@@ -314,9 +314,12 @@ describe('serialization', () => {
   };
 
   it('refuses a change that leaves a game waiting for nobody, and saves nothing', async () => {
-    const unstartable = await startWaiting({ waiting: [], at: null });
-    await assert.rejects(unstartable.join(), /activePlayers names no player/);
-    assert.equal((await unstartable.manager.get(unstartable.id)).status, 'lobby');
+    for (const at of [null, 1000]) {
+      // Having a deadline makes no difference.
+      const unstartable = await startWaiting({ waiting: [], at });
+      await assert.rejects(unstartable.join(), /activePlayers names no player/);
+      assert.equal((await unstartable.manager.get(unstartable.id)).status, 'lobby');
+    }
 
     const { manager, id, join } = await startWaiting({ waiting: ['p1'], at: null });
     const { key } = await join();
@@ -336,12 +339,6 @@ describe('serialization', () => {
     now = 1000;
     await assert.rejects(moveNow(manager, id, key, ['p1']), /activePlayers names no player/);
     assert.equal((await manager.get(id)).deadline, 1000);
-  });
-
-  it('allows a game to wait for nobody until a deadline', async (t) => {
-    const { manager, join } = await startWaiting({ waiting: [], at: 1000 });
-    t.after(() => manager.close());
-    assert.equal((await join()).game.status, 'active');
   });
 });
 

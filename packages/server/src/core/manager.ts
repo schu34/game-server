@@ -471,15 +471,15 @@ function phaseOf(definition: AnyGameDefinition, record: StartedRecord): number {
 }
 
 /**
- * Throws if a game isn't over but is waiting for nobody and has no deadline, so nothing would ever move it on.
+ * Throws if a game isn't over but is waiting for nobody. That's a bug in the game, even if it has a deadline.
  * It can't tell whether the players it's waiting for have a legal move.
  */
 function assertCanGoOn(definition: AnyGameDefinition, record: GameRecord): void {
-  if (record.status !== 'active' || record.deadline !== null) return;
+  if (record.status !== 'active') return;
   const ids = new Set(record.players.map(({ id }) => id));
   if (definition.activePlayers(record.state).some((id) => ids.has(id))) return;
   throw new Error(
-    `${record.type} isn't over, but activePlayers names no player in the game, and it has no deadline (game ${record.id}); nothing was saved`,
+    `${record.type} isn't over, but activePlayers names no player in the game (game ${record.id}); nothing was saved`,
   );
 }
 
