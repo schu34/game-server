@@ -222,3 +222,4 @@ export type ErrorResponse = { error: { code: ErrorCode; message: string } };
 
 export * from './simultaneous.ts';
 export * from './turn-based.ts';
+export * from './validate.ts';

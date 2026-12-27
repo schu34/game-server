@@ -19,6 +19,7 @@ import { produce } from 'immer';
 import {
   defineSimultaneousGame,
   err,
+  isIntegerInRange,
   ok,
   type Outcome,
   type PlayerId,
@@ -86,13 +87,13 @@ const playing = (game: UndercutGame) => Object.keys(game.seats).filter((p) => ga
 
 function parseConfig(input: unknown): Result<Config> {
   const { cycles = 3, decisionTimeMs = null } = (input ?? {}) as { cycles?: unknown; decisionTimeMs?: unknown };
-  if (!Number.isInteger(cycles) || (cycles as number) < 1 || (cycles as number) > MAX_CYCLES) {
+  if (!isIntegerInRange(cycles, 1, MAX_CYCLES)) {
     return err(`cycles must be an integer from 1 to ${MAX_CYCLES}`);
   }
-  if (decisionTimeMs !== null && (!Number.isInteger(decisionTimeMs) || (decisionTimeMs as number) < 1)) {
+  if (decisionTimeMs !== null && !isIntegerInRange(decisionTimeMs, 1)) {
     return err('decisionTimeMs must be a positive integer or null');
   }
-  return ok({ cycles: cycles as number, decisionTimeMs: decisionTimeMs as number | null });
+  return ok({ cycles, decisionTimeMs });
 }
 
 /** The lowest card played by exactly one player wins; matched cards cancel out. */
@@ -237,10 +238,10 @@ export const undercut = defineSimultaneousGame<UndercutGame, Decision, Config>({
 
     const card = (input as { play?: unknown } | null)?.play;
     const pair = game.pairs[player]!;
-    if (!Number.isInteger(card) || !pair.includes(card as number)) {
+    if (!isIntegerInRange(card, 1) || !pair.includes(card)) {
       return err(`Play one of your revealed cards: { "play": ${pair[0]} } or { "play": ${pair[1]} }`);
     }
-    return ok({ play: card as number });
+    return ok({ play: card });
   },
 
   resolve: (game, decisions) => (game.step === 'pick' ? resolvePick(game, decisions) : resolvePlay(game, decisions)),

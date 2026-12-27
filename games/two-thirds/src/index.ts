@@ -10,6 +10,7 @@ import { produce } from 'immer';
 import {
   defineSimultaneousGame,
   err,
+  isIntegerInRange,
   ok,
   type Outcome,
   type PlayerId,
@@ -45,13 +46,13 @@ export const MAX_ROUNDS = 20;
 
 function parseConfig(input: unknown): Result<Config> {
   const { rounds = 3, roundTimeMs = null } = (input ?? {}) as { rounds?: unknown; roundTimeMs?: unknown };
-  if (!Number.isInteger(rounds) || (rounds as number) < 1 || (rounds as number) > MAX_ROUNDS) {
+  if (!isIntegerInRange(rounds, 1, MAX_ROUNDS)) {
     return err(`rounds must be an integer from 1 to ${MAX_ROUNDS}`);
   }
-  if (roundTimeMs !== null && (!Number.isInteger(roundTimeMs) || (roundTimeMs as number) < 1)) {
+  if (roundTimeMs !== null && !isIntegerInRange(roundTimeMs, 1)) {
     return err('roundTimeMs must be a positive integer or null');
   }
-  return ok({ rounds: rounds as number, roundTimeMs: roundTimeMs as number | null });
+  return ok({ rounds, roundTimeMs });
 }
 
 export function scoreRound(guesses: { [player: PlayerId]: number }, missing: PlayerId[]): RoundResult {
@@ -90,9 +91,7 @@ export const twoThirds = defineSimultaneousGame<TwoThirdsGame, number, Config>({
 
   parseDecision(input): Result<number> {
     const guess = (input as { guess?: unknown } | null)?.guess;
-    return Number.isInteger(guess) && (guess as number) >= 0 && (guess as number) <= 100
-      ? ok(guess as number)
-      : err('Move must be { "guess": 0-100 }');
+    return isIntegerInRange(guess, 0, 100) ? ok(guess) : err('Move must be { "guess": 0-100 }');
   },
 
   resolve(game, guesses, { missing }) {

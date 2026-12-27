@@ -13,9 +13,9 @@
  *
  * Nobody's view contains the deck or the seed, and card backs are `null`. See `view`.
  */
-import { createHash } from 'node:crypto';
 import { produce } from 'immer';
-import { defineTurnBasedGame, err, ok, type Outcome, type PlayerId, type Result } from '@gs/sdk';
+import { defineTurnBasedGame, err, isIntegerInRange, ok, type Outcome, type PlayerId, type Result } from '@gs/sdk';
+import { seededRandom } from '@gs/sdk/random';
 
 /** Rank then suit, e.g. "AS", "TD", "7H". */
 export type Card = string;
@@ -73,23 +73,8 @@ const SUITS = [...'SHDC'];
 
 /** A full deck, shuffled the same way every time for the same seed and hand number. */
 export function shuffledDeck(seed: string, hand: number): Card[] {
-  // SHA-256 keeps the seed's full strength. A 32-bit generator could be brute-forced from the
-  // cards a player can see, which would give away the ones they can't.
-  let counter = 0;
-  const below = (limit: number): number => {
-    const unbiased = 2 ** 32 - (2 ** 32 % limit);
-    for (;;) {
-      const value = createHash('sha256').update(`${seed}:${hand}:${counter++}`).digest().readUInt32BE();
-      if (value < unbiased) return value % limit;
-    }
-  };
-
   const deck = SUITS.flatMap((suit) => RANKS.map((rank) => rank + suit));
-  for (let i = deck.length - 1; i > 0; i--) {
-    const j = below(i + 1);
-    [deck[i], deck[j]] = [deck[j]!, deck[i]!];
-  }
-  return deck;
+  return seededRandom(seed, 'deck', hand).shuffle(deck);
 }
 
 /** The best total: aces count 11 unless that would bust. */
@@ -206,10 +191,10 @@ export const blackjack = defineTurnBasedGame<BlackjackState, BlackjackMove, Conf
 
   parseConfig(input): Result<Config> {
     const { hands = 5 } = (input ?? {}) as { hands?: unknown };
-    if (!Number.isInteger(hands) || (hands as number) < 1 || (hands as number) > MAX_HANDS) {
+    if (!isIntegerInRange(hands, 1, MAX_HANDS)) {
       return err(`hands must be an integer from 1 to ${MAX_HANDS}`);
     }
-    return ok({ hands: hands as number });
+    return ok({ hands });
   },
 
   setup({ players, config, seed }) {
