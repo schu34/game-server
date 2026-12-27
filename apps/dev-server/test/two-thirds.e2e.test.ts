@@ -138,6 +138,10 @@ describe('two-thirds end to end (simultaneous decisions over HTTP + SSE)', () =>
   });
 
   it('a round timer resolves the round with whoever decided', async (t) => {
+    // The clock only moves when told to, so a slow machine can't end the round before the players have guessed.
+    // `setTimeout` stays real: the HTTP server calls it without a delay, which Node's mock can't handle. The server
+    // checks the clock when a timer fires, and sets a new one if it's too early.
+    t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
     const roundTimeMs = 150;
     const { id, players } = await newGame(3, { rounds: 1, roundTimeMs });
     const spectator = await spectate(id);
@@ -151,6 +155,9 @@ describe('two-thirds end to end (simultaneous decisions over HTTP + SSE)', () =>
     await moveNow(players[1]!, { guess: 60 });
     // players[2] never guesses
 
+    t.mock.timers.tick(roundTimeMs - 1);
+    assert.equal((await players[0]!.get())!.status, 'active'); // there is still time
+    t.mock.timers.tick(1);
     const final = await spectator.until((g) => g.status === 'finished');
     const [result] = sim(final).game.history;
     assert.deepEqual(result!.missing, ['p3']);
