@@ -68,6 +68,12 @@ A game is pure functions over JSON state (`GameDefinition<TState, TMove, TConfig
 
 Register the game in `apps/dev-server/src/app.ts`.
 
+Helpers for writing and testing games:
+
+- `isIntegerInRange(value, min, max?)` from `@gs/sdk` checks an untrusted number, and narrows its type
+- `seededRandom(seed, ...scope)` from `@gs/sdk/random` rolls and shuffles, always the same way for the same seed and scope
+- `startGame`, `playMove` and `unwrap` from `@gs/sdk/testing` run a game in a test as the server would
+
 ### One player at a time: `defineTurnBasedGame`
 
 Most games with a turn order can use this helper (`packages/sdk/src/turn-based.ts`, example: `games/tic-tac-toe`).
