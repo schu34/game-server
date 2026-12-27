@@ -116,7 +116,21 @@ describe('subscribe', { timeout: 10_000 }, () => {
     assert.equal(responses.length, 2);
   });
 
-  it('stays connected while heartbeats arrive', async (t) => {
+  it('stays connected while heartbeats arrive', { timeout: 10_000 }, async (t) => {
+    // The client's and the server's timers only run when told to, so a slow machine can't delay a heartbeat.
+    t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
+    let received = 0; // chunks that reached the client: it doesn't report heartbeats itself
+    const realFetch = globalThis.fetch;
+    t.mock.method(globalThis, 'fetch', async (...args: Parameters<typeof fetch>) => {
+      const response = await realFetch(...args);
+      const count = new TransformStream<Uint8Array, Uint8Array>({
+        transform(chunk, controller) {
+          received += 1;
+          controller.enqueue(chunk);
+        },
+      });
+      return new Response(response.body!.pipeThrough(count), response);
+    });
     const { spectator, responses } = await serve(t, (_, res) => {
       sendState(res, 1);
       const heartbeat = setInterval(() => res.write(': ping\n\n'), 50);
@@ -129,7 +143,12 @@ describe('subscribe', { timeout: 10_000 }, () => {
       onError: (error) => errors.push(error),
     });
     t.after(() => subscription.close()); // also if the test fails, so that the run can end
-    await sleep(1000);
+    await untilMocked(t, () => received === 1); // the state
+    for (let beat = 1; beat <= 20; beat++) {
+      t.mock.timers.tick(50); // 1000 ms in all, well past the idle timeout
+      await untilMocked(t, () => received === 1 + beat);
+      await nextTurn(); // let the client read it
+    }
     subscription.close();
     await subscription.done;
     assert.deepEqual(errors, []);
