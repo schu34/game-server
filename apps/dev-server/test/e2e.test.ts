@@ -27,7 +27,7 @@ function rejectsWith(promise: Promise<unknown>, status: number) {
 }
 
 describe('tic-tac-toe end to end over HTTP + SSE', () => {
-  it('plays a full game; spectators see every state; outsiders are rejected', async () => {
+  it('plays a full game; spectators see every state; outsiders are rejected', async (t) => {
     const games = new GameServer(base);
 
     assert.deepEqual(
@@ -43,6 +43,7 @@ describe('tic-tac-toe end to end over HTTP + SSE', () => {
       seen.push(view);
       if (view.status === 'finished') finished();
     });
+    t.after(() => sub.close()); // even if the test fails: an open stream would keep the run from ending
 
     const x = await join(games, game.id, 'Xavier');
     const o = await join(games, game.id, 'Olive');
