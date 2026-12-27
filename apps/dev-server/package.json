@@ -5,6 +5,7 @@
   "type": "module",
   "dependencies": {
     "@gs/game-blackjack": "workspace:*",
+    "@gs/game-liars-dice": "workspace:*",
     "@gs/game-tic-tac-toe": "workspace:*",
     "@gs/game-two-thirds": "workspace:*",
     "@gs/game-undercut": "workspace:*",
