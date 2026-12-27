@@ -1,21 +1,15 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import type { Result } from '@gs/sdk';
+import { playMove, startGame, unwrap } from '@gs/sdk/testing';
 import { scoreRound, twoThirds, type TwoThirdsState } from '../src/index.ts';
 
-function unwrap<T>(result: Result<T>): T {
-  if (!result.ok) throw new Error(result.error);
-  return result.value;
-}
-
 function start(players: string[], config: unknown = {}, now = 0): TwoThirdsState {
-  return twoThirds.setup({ players, config: unwrap(twoThirds.parseConfig!(config)), seed: 's', now });
+  return startGame(twoThirds, players, config, { now });
 }
 
 function round(state: TwoThirdsState, guesses: Record<string, number>, now = 0): TwoThirdsState {
   for (const [player, guess] of Object.entries(guesses)) {
-    const decision = unwrap(twoThirds.parseMove({ guess }, state, player)); // parse then apply, as the server does
-    state = unwrap(twoThirds.applyMove(state, decision, player, { now }));
+    state = playMove(twoThirds, state, player, { guess }, now);
   }
   return state;
 }

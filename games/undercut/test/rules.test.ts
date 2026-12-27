@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import type { Result, SimultaneousView } from '@gs/sdk';
+import type { SimultaneousView } from '@gs/sdk';
+import { playMove, startGame, unwrap } from '@gs/sdk/testing';
 import {
   DECK,
   ranking,
@@ -11,20 +12,14 @@ import {
   type UndercutState,
 } from '../src/index.ts';
 
-function unwrap<T>(result: Result<T>): T {
-  if (!result.ok) throw new Error(result.error);
-  return result.value;
-}
-
 function start(players: string[], config: unknown = {}, now = 0): UndercutState {
-  return undercut.setup({ players, config: unwrap(undercut.parseConfig!(config)), seed: 's', now });
+  return startGame(undercut, players, config, { now });
 }
 
-/** Submit decisions in order, parsing then applying, as the server does. */
+/** Submit decisions in order. */
 function decide(state: UndercutState, decisions: Record<string, unknown>, now = 0): UndercutState {
   for (const [player, input] of Object.entries(decisions)) {
-    const decision = unwrap(undercut.parseMove(input, state, player));
-    state = unwrap(undercut.applyMove(state, decision, player, { now }));
+    state = playMove(undercut, state, player, input, now);
   }
   return state;
 }
