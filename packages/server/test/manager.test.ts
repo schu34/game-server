@@ -272,7 +272,7 @@ describe('serialization', () => {
       setup: () => ({ when: new Date() as never }),
       parseMove: () => ok(null),
       applyMove: (s) => ok(s),
-      activePlayers: () => [],
+      activePlayers: () => ['p1'],
       outcome: () => null,
     });
     const manager = new GameManager({ registry: new GameRegistry().register(leaky) });
@@ -289,6 +289,56 @@ describe('serialization', () => {
     const board = [[null, null], new Array(2)];
     assert.throws(() => assertJson({ board }), /\$\.board\[1\]\[0\] is an empty array slot/);
     assertJson({ board: [[null, null], new Array(2).fill(null)] });
+  });
+
+  // `waiting` lists who the game waits for; a move replaces it.
+  type WaitingState = { waiting: string[]; at: number | null };
+  const waitingGame = defineGame<WaitingState, string[], WaitingState>({
+    type: 'waiting',
+    minPlayers: 1,
+    maxPlayers: 1,
+    parseConfig: (input) => ok(input as WaitingState),
+    setup: ({ config }) => config,
+    parseMove: (input) => ok(input as string[]),
+    applyMove: (state, waiting) => ok({ ...state, waiting }),
+    activePlayers: (state) => state.waiting,
+    outcome: () => null,
+    deadline: (state) => state.at,
+    onDeadline: () => ({ waiting: [], at: null }),
+  });
+  const startWaiting = async (config: WaitingState, now = () => new Date(0)) => {
+    const store = new MemoryStore();
+    const manager = new GameManager({ registry: new GameRegistry().register(waitingGame), store, now });
+    const { id } = await manager.create('waiting', config);
+    return { manager, store, id, join: () => manager.join(id, 'Solo') };
+  };
+
+  it('refuses a change that leaves a game waiting for nobody, and saves nothing', async () => {
+    for (const at of [null, 1000]) {
+      // Having a deadline makes no difference.
+      const unstartable = await startWaiting({ waiting: [], at });
+      await assert.rejects(unstartable.join(), /activePlayers names no player/);
+      assert.equal((await unstartable.manager.get(unstartable.id)).status, 'lobby');
+    }
+
+    const { manager, id, join } = await startWaiting({ waiting: ['p1'], at: null });
+    const { key } = await join();
+    for (const waiting of [[], ['p9']]) {
+      const before = await manager.get(id);
+      await assert.rejects(moveNow(manager, id, key, waiting), /activePlayers names no player/);
+      assert.equal((await manager.get(id)).version, before.version);
+    }
+    await moveNow(manager, id, key, ['p1']); // the player can still make a different move
+  });
+
+  it('refuses a deadline that leaves a game waiting for nobody', async (t) => {
+    let now = 0;
+    const { manager, id, join } = await startWaiting({ waiting: ['p1'], at: 1000 }, () => new Date(now));
+    t.after(() => manager.close());
+    const { key } = await join();
+    now = 1000;
+    await assert.rejects(moveNow(manager, id, key, ['p1']), /activePlayers names no player/);
+    assert.equal((await manager.get(id)).deadline, 1000);
   });
 });
 

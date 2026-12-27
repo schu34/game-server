@@ -13,7 +13,7 @@ export type TurnBasedGameDefinition<TState extends Json, TMove extends Json, TCo
   GameDefinition<TState, TMove, TConfig>,
   'activePlayers' | 'phase'
 > & {
-  /** Whose turn it is. Not asked once `outcome` says the game is over. Null if it's nobody's, which needs a deadline. */
+  /** Whose turn it is. Not asked once `outcome` says the game is over; until then, null is a bug. */
   turn(state: TState): PlayerId | null;
 };
 

@@ -113,6 +113,10 @@ export interface GameDefinition<TState extends Json = Json, TMove extends Json =
   /**
    * Who the game is waiting for: whose turn it is, or everyone still to decide in a simultaneous phase.
    * It tells clients whose move it is, but doesn't decide who may move: `parseMove` does.
+   *
+   * Until the game is over, this must name at least one player, even if there is a deadline. The server
+   * treats anything else as a bug: the change is rejected and nothing is saved. For a pause between rounds,
+   * wait for every player to say they're ready, with a deadline in case someone doesn't.
    * Note: this list is public.
    */
   activePlayers(state: TState): PlayerId[];
