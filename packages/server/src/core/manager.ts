@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { EventEmitter } from 'node:events';
-import { ErrorCode, type GameView, type JoinResponse, type PlayerId } from '@gs/sdk';
+import { ErrorCode, type Failure, type GameView, type JoinResponse, type PlayerId } from '@gs/sdk';
 import { findPlayerByKey, issueKey } from './auth.ts';
 import { GameError } from './errors.ts';
 import { assertJson } from './json.ts';
@@ -213,12 +213,12 @@ export class GameManager {
       const { state } = record; // narrowed to a started record by the status checks above
       // The game decides whether this player may make this move now, turn included.
       const parsed = definition.parseMove(move, state, player.id);
-      if (!parsed.ok) throw new GameError(parsed.code ?? ErrorCode.INVALID_MOVE, parsed.error);
+      if (!parsed.ok) throw moveError(parsed);
       const parsedMove = parsed.value;
       assertJson(parsedMove, `$move(${record.type}.parseMove)`);
 
       const applied = definition.applyMove(state, parsedMove, player.id, { now: this.#now().getTime() });
-      if (!applied.ok) throw new GameError(applied.code ?? ErrorCode.INVALID_MOVE, applied.error);
+      if (!applied.ok) throw moveError(applied);
 
       // Save what the game understood, not what was sent: the client may have put anything else in the request.
       const entry = { kind: 'move', player: player.id, move: parsedMove } as const;
@@ -454,6 +454,11 @@ export class GameManager {
     if (!definition) throw new GameError(ErrorCode.INTERNAL, `Game type "${record.type}" is no longer registered`);
     return definition;
   }
+}
+
+/** Why a game refused a move. The game's `code` isn't trusted: any other would become the wrong HTTP status. */
+function moveError({ code, error }: Failure): GameError {
+  return new GameError(code === ErrorCode.NOT_YOUR_TURN ? code : ErrorCode.INVALID_MOVE, error);
 }
 
 /** What a move must be made for to count now: see `GameDefinition.phase`. */

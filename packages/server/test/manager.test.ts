@@ -311,6 +311,19 @@ describe('moves out of turn', () => {
     const end = await manager.move(id, ben.key, 'resign', 0);
     assert.deepEqual(end.outcome, { winners: ['p1'] });
   });
+
+  it('reports any other error code from a game as an invalid move', async () => {
+    for (const code of [ErrorCode.UNAUTHORIZED, 'MADE_UP']) {
+      const failure = { ok: false, error: 'no', code: code as typeof ErrorCode.NOT_YOUR_TURN } as const;
+      for (const broken of [{ parseMove: () => failure }, { applyMove: () => failure }]) {
+        const manager = new GameManager({ registry: new GameRegistry().register({ ...resignable, ...broken }) });
+        const { id } = await manager.create('resignable');
+        const ann = await manager.join(id, 'Ann');
+        await manager.join(id, 'Ben');
+        await rejects(manager.move(id, ann.key, 'pass', 0), ErrorCode.INVALID_MOVE);
+      }
+    }
+  });
 });
 
 describe('simultaneous moves (secret-pick)', () => {
