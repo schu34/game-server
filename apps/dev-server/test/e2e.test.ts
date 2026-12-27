@@ -27,7 +27,7 @@ function rejectsWith(promise: Promise<unknown>, status: number) {
 }
 
 describe('tic-tac-toe end to end over HTTP + SSE', () => {
-  it('plays a full game; spectators see every state; outsiders are rejected', async () => {
+  it('plays a full game; spectators see every state; outsiders are rejected', async (t) => {
     const games = new GameServer(base);
 
     assert.deepEqual(
@@ -43,6 +43,7 @@ describe('tic-tac-toe end to end over HTTP + SSE', () => {
       seen.push(view);
       if (view.status === 'finished') finished();
     });
+    t.after(() => sub.close()); // even if the test fails: an open stream would keep the run from ending
 
     const x = await join(games, game.id, 'Xavier');
     const o = await join(games, game.id, 'Olive');
@@ -90,9 +91,13 @@ describe('tic-tac-toe end to end over HTTP + SSE', () => {
     assert.ok(seen.every((v) => v.you === null));
   });
 
-  it('a player who runs out of time loses, and both players are told', async () => {
+  it('a player who runs out of time loses, and both players are told', async (t) => {
+    // The clock only moves when told to, so a slow machine can't make X late. `setTimeout` stays real: see the
+    // round timer test in two-thirds.e2e.test.ts.
+    t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+    const turnTimeMs = 200;
     const games = new GameServer(base);
-    const game = await games.create('tic-tac-toe', { turnTimeMs: 200 });
+    const game = await games.create('tic-tac-toe', { turnTimeMs });
     const x = await join(games, game.id, 'Xavier');
     const o = await join(games, game.id, 'Olive');
     const seen: GameView<TicTacToeState>[][] = [[], []];
@@ -100,10 +105,13 @@ describe('tic-tac-toe end to end over HTTP + SSE', () => {
     try {
       const { deadline } = await moveNow(x, { cell: 4 });
       assert.ok(deadline !== null && deadline > Date.now());
+      t.mock.timers.tick(turnTimeMs - 1);
+      assert.equal((await o.get())!.status, 'active'); // there is still time
+      t.mock.timers.tick(1);
 
       const isOver = () => seen.every((views) => views.at(-1)?.status === 'finished');
-      const giveUpAt = Date.now() + 5_000;
-      while (!isOver() && Date.now() < giveUpAt) await new Promise((r) => setTimeout(r, 10));
+      const giveUpAt = performance.now() + 5_000; // real time, unlike `Date`
+      while (!isOver() && performance.now() < giveUpAt) await new Promise((r) => setTimeout(r, 10));
       for (const view of seen.map((views) => views.at(-1)!)) {
         assert.ok(view.status === 'finished');
         assert.deepEqual(view.outcome, { winners: ['p1'] });

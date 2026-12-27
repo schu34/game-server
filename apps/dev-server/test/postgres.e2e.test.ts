@@ -95,7 +95,8 @@ function testRestarts(testUrl: string): void {
       const first = await start();
       const { id } = await first.games.create('two-thirds', { rounds: 1, roundTimeMs: 1_000 });
       await first.games.join(id, 'Ann');
-      const { deadline } = await (await first.games.join(id, 'Bob')).start();
+      const session = await first.games.join(id, 'Bob');
+      const { deadline } = await session.start();
       await stop(first.child);
       assert.ok(Date.now() < deadline!, 'the server should have stopped before the deadline, or this proves nothing');
       await sleep(deadline! - Date.now());

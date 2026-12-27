@@ -44,6 +44,10 @@ weaken a failing test to get there; fix the cause, or say plainly that you could
   well-known library over writing the same thing by hand.
 - **State is JSON.** Everything stored must survive `JSON.stringify` and `JSON.parse`. `MemoryStore`
   stores strings on purpose, so a violation fails fast. Don't work around it.
+- **Tests never race a real timer.** A test must not need something to finish before a real timer fires: on a busy
+  machine it won't. If the timer runs in the test's process, mock the clock; otherwise wait for an event. Real
+  timers are fine as generous limits on a wait. In tests that go through the HTTP server, mock only `Date`: Node's
+  mocked `setTimeout` breaks there.
 - **Use the shared types.** Wire types (`GameView`, `ErrorResponse`, `ErrorCode`…) live in
   `@gs/sdk` and are used by both the server and the client. Narrow `GameView` on `status` before
   reading `state`: a lobby has no state. Never cast that away.

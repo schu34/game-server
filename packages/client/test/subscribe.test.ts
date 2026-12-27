@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { describe, it, type TestContext } from 'node:test';
-import { setTimeout as sleep } from 'node:timers/promises';
+import { setImmediate as nextTurn, setTimeout as sleep } from 'node:timers/promises';
 import type { GameView } from '@gs/sdk';
 import { GameServer } from '../src/index.ts';
 
@@ -32,8 +32,18 @@ async function until(condition: () => boolean): Promise<void> {
   assert.ok(condition(), 'timed out');
 }
 
+/** Like `until`, for tests that mock `setTimeout`. The test's own timeout is the limit. */
+async function untilMocked(t: TestContext, condition: () => boolean): Promise<void> {
+  while (!condition()) {
+    t.signal.throwIfAborted();
+    await nextTurn();
+  }
+}
+
 describe('subscribe', { timeout: 10_000 }, () => {
-  it('reconnects from the last version when the connection goes silent', async (t) => {
+  it('reconnects from the last version when the connection goes silent', { timeout: 10_000 }, async (t) => {
+    // The client's timers only run when told to, so a slow machine can't make a healthy connection look silent.
+    t.mock.timers.enable({ apis: ['setTimeout'] });
     const { spectator, responses } = await serve(t, (n, res, req) => {
       if (n === 2) assert.equal(req.headers['last-event-id'], '1');
       sendState(res, n);
@@ -46,12 +56,19 @@ describe('subscribe', { timeout: 10_000 }, () => {
       onError: (error) => errors.push(error.message),
     });
     t.after(() => subscription.close()); // also if the test fails, so that the run can end
-    await until(() => seen.length === 2);
+    await untilMocked(t, () => seen.length === 1);
+    t.mock.timers.tick(99);
+    await nextTurn();
+    assert.deepEqual(errors, []); // not silent for long enough yet
+    t.mock.timers.tick(1);
+    await untilMocked(t, () => errors.length === 1);
+    t.mock.timers.tick(1); // the wait before reconnecting
+    await untilMocked(t, () => seen.length === 2);
     subscription.close();
     await subscription.done;
     assert.deepEqual(seen, [1, 2]);
     assert.deepEqual(errors, ['Nothing received for 100 ms']);
-    await until(() => responses[0]!.destroyed); // the dead connection was given up
+    await untilMocked(t, () => responses[0]!.destroyed); // the dead connection was given up
   });
 
   it('says when the stream is back, even if nothing changed meanwhile', async (t) => {
@@ -99,7 +116,21 @@ describe('subscribe', { timeout: 10_000 }, () => {
     assert.equal(responses.length, 2);
   });
 
-  it('stays connected while heartbeats arrive', async (t) => {
+  it('stays connected while heartbeats arrive', { timeout: 10_000 }, async (t) => {
+    // The client's and the server's timers only run when told to, so a slow machine can't delay a heartbeat.
+    t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
+    let received = 0; // chunks that reached the client: it doesn't report heartbeats itself
+    const realFetch = globalThis.fetch;
+    t.mock.method(globalThis, 'fetch', async (...args: Parameters<typeof fetch>) => {
+      const response = await realFetch(...args);
+      const count = new TransformStream<Uint8Array, Uint8Array>({
+        transform(chunk, controller) {
+          received += 1;
+          controller.enqueue(chunk);
+        },
+      });
+      return new Response(response.body!.pipeThrough(count), response);
+    });
     const { spectator, responses } = await serve(t, (_, res) => {
       sendState(res, 1);
       const heartbeat = setInterval(() => res.write(': ping\n\n'), 50);
@@ -112,7 +143,12 @@ describe('subscribe', { timeout: 10_000 }, () => {
       onError: (error) => errors.push(error),
     });
     t.after(() => subscription.close()); // also if the test fails, so that the run can end
-    await sleep(1000);
+    await untilMocked(t, () => received === 1); // the state
+    for (let beat = 1; beat <= 20; beat++) {
+      t.mock.timers.tick(50); // 1000 ms in all, well past the idle timeout
+      await untilMocked(t, () => received === 1 + beat);
+      await nextTurn(); // let the client read it
+    }
     subscription.close();
     await subscription.done;
     assert.deepEqual(errors, []);
