@@ -15,7 +15,7 @@
  */
 import { createHash } from 'node:crypto';
 import { produce } from 'immer';
-import { defineGame, err, ok, type Outcome, type PlayerId, type Result } from '@gs/sdk';
+import { defineTurnBasedGame, err, ok, type Outcome, type PlayerId, type Result } from '@gs/sdk';
 
 /** Rank then suit, e.g. "AS", "TD", "7H". */
 export type Card = string;
@@ -199,7 +199,7 @@ function view(state: BlackjackState, viewer: PlayerId | null): BlackjackView {
   };
 }
 
-export const blackjack = defineGame<BlackjackState, BlackjackMove, Config>({
+export const blackjack = defineTurnBasedGame<BlackjackState, BlackjackMove, Config>({
   type: 'blackjack',
   minPlayers: 1,
   maxPlayers: 6, // one deck is always enough: six busts and a dealer can't use all 52 cards
@@ -247,7 +247,7 @@ export const blackjack = defineGame<BlackjackState, BlackjackMove, Config>({
     return ok(nextTurn(next));
   },
 
-  activePlayers: (state) => (state.turn === null ? [] : [state.turn]),
+  turn: (state) => state.turn,
   outcome,
   view,
 });

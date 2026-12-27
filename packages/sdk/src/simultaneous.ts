@@ -7,7 +7,16 @@
  * keeping them hidden, knowing who is still undecided, optional revisions, and
  * optional per-round time limits. The server needs no special support for it.
  */
-import type { GameDefinition, Json, Outcome, PlayerId, Result, SetupContext, TransitionContext } from './index.ts';
+import {
+  notYourTurn,
+  type GameDefinition,
+  type Json,
+  type Outcome,
+  type PlayerId,
+  type Result,
+  type SetupContext,
+  type TransitionContext,
+} from './index.ts';
 
 export type Decisions<TDecision extends Json> = { [player: PlayerId]: TDecision };
 
@@ -116,8 +125,8 @@ export function defineSimultaneousGame<TState extends Json, TDecision extends Js
     },
 
     parseMove(input, state, player) {
-      if (player in state.decisions && !spec.allowRevision)
-        return { ok: false, error: 'You have already decided this round' };
+      if (!deciders(state).includes(player)) return notYourTurn('You have nothing to decide this round');
+      if (player in state.decisions && !spec.allowRevision) return notYourTurn('You have already decided this round');
       return spec.parseDecision(input, state.game, player);
     },
 
@@ -126,10 +135,7 @@ export function defineSimultaneousGame<TState extends Json, TDecision extends Js
       return { ok: true, value: undecided(next).length === 0 ? resolveRound(next, ctx.now, false) : next };
     },
 
-    activePlayers(state) {
-      if (spec.outcome(state.game)) return [];
-      return spec.allowRevision ? deciders(state) : undecided(state);
-    },
+    activePlayers: (state) => (spec.outcome(state.game) ? [] : undecided(state)),
 
     // Not the version: that also changes with each decision, so players deciding together would conflict.
     phase: (state) => state.round,

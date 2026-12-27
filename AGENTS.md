@@ -77,6 +77,8 @@ weaken a failing test to get there; fix the cause, or say plainly that you could
 - **Every outgoing state goes through the game's `view`.** That covers responses, SSE and anything
   new you add. Never send the raw record: key hashes, the seed and the move log stay server-side.
   The tests assert this; keep them passing and extend them for new endpoints.
+- **The game decides who may make a move,** in `parseMove`. The server checks the key, status, deadline and
+  phase, but never the turn: `activePlayers` only says who the game is waiting for.
 - **Treat game code as untrusted input to the engine.** Call `parseConfig` and `parseMove` before
   using client input, and `assertJson` whatever a game returns, exactly as the existing paths do.
 - **Log through the injected `logger`** (pino), never `console`. Use structured fields (`gameId`,
@@ -100,10 +102,13 @@ weaken a failing test to get there; fix the cause, or say plainly that you could
    `"@gs/sdk": "workspace:*"`. Copy `games/two-thirds` or `games/tic-tac-toe` as a starting point.
    Run `pnpm install` so the workspace link exists.
 2. **Pick the shape.**
-   - Players take turns → `defineGame` (see `games/tic-tac-toe`).
+   - Players take turns → `defineTurnBasedGame` (see `games/tic-tac-toe`). It rejects moves out of turn.
+   - Some moves are allowed out of turn (resigning, draw offers) → `defineGame`. The server doesn't check
+     turns, so `parseMove` must: return `notYourTurn()` for every move the player can't make now, define
+     `phase`, and test each kind of move from a player whose turn it isn't.
    - Everyone decides, then the round resolves → `defineSimultaneousGame` (see `games/two-thirds`).
      Don't hand-roll pending decisions; the helper already hides them, tracks who it's waiting on and sets
-     `phase`. Leave `phase` out of a `defineGame` game unless several players can act at once.
+     `phase`. Leave `phase` out of a `defineGame` game unless several players can act at once, or out of turn.
 3. **Keep it pure.** The game contains only functions of their arguments:
    - No I/O, no `Date.now()`, no `Math.random()`, no module-level mutable state.
    - Time comes in as `now`; store any timestamps you need in state.

@@ -15,9 +15,17 @@ export type JsonObject = { readonly [key: string]: Json };
 
 export type PlayerId = string;
 
-export type Result<TValue> = { ok: true; value: TValue } | { ok: false; error: string };
+/** A failure. `code` is only set by `notYourTurn`: without it, the server reports an invalid move or config. */
+export type Failure = { ok: false; error: string; code?: typeof ErrorCode.NOT_YOUR_TURN };
+export type Result<TValue> = { ok: true; value: TValue } | Failure;
 export const ok = <TValue>(value: TValue): Result<TValue> => ({ ok: true, value });
-export const err = (error: string): { ok: false; error: string } => ({ ok: false, error });
+export const err = (error: string): Failure => ({ ok: false, error });
+/** For `parseMove`: this player can't make this move now, though another player could, or they could later. */
+export const notYourTurn = (error = 'It is not your turn'): Failure => ({
+  ok: false,
+  error,
+  code: ErrorCode.NOT_YOUR_TURN,
+});
 
 /** `parseConfig` for games that take no config: accepts a missing or null config, rejects anything else. */
 export const noConfig = (input: unknown): Result<null> =>
@@ -65,11 +73,13 @@ export interface GameDefinition<TState extends Json = Json, TMove extends Json =
 
   /**
    * Validate an untrusted move from a client and turn it into a typed `TMove`.
-   * Check both its shape and whether it's legal in this state (e.g. the cell is empty).
-   * An error becomes a 400 response, and `applyMove` is not called.
-   * Return only the fields the move needs, not `input` itself: the result is saved with the game.
+   * Check its shape, whether it's legal in this state (e.g. the cell is empty), and whether `player` may make
+   * it now. The server has only checked that they are in this game and that it's still going, so ANY PLAYER'S
+   * MOVE GETS HERE, whichever player's turn it is: return `notYourTurn()` if it isn't theirs. `defineTurnBasedGame` and
+   * `defineSimultaneousGame` do that check for you.
    *
-   * The server only calls this when `player` is in `activePlayers(state)`.
+   * An error becomes a 400 response (403 for `notYourTurn`), and `applyMove` is not called.
+   * Return only the fields the move needs, not `input` itself: the result is saved with the game.
    */
   parseMove(input: unknown, state: TState, player: PlayerId): Result<TMove>;
 
@@ -101,8 +111,9 @@ export interface GameDefinition<TState extends Json = Json, TMove extends Json =
   onDeadline?(state: TState, ctx: TransitionContext): TState;
 
   /**
-   * Who may act right now. Return several players for simultaneous phases,
-   * and [] when nobody can act. Note: this list is public.
+   * Who the game is waiting for: whose turn it is, or everyone still to decide in a simultaneous phase.
+   * It tells clients whose move it is, but doesn't decide who may move: `parseMove` does.
+   * Note: this list is public.
    */
   activePlayers(state: TState): PlayerId[];
 
@@ -112,7 +123,8 @@ export interface GameDefinition<TState extends Json = Json, TMove extends Json =
    * turn or round. Note: this number is public.
    *
    * Defaults to the game's version, which changes with every move: right whenever one player acts at a time.
-   * Define it only if several players can act at once, so that they don't get in each other's way. It must
+   * Define it if several players can act at once, or someone can act out of turn (a draw offer shouldn't
+   * invalidate the move the other player is choosing), so that they don't get in each other's way. It must
    * then never return to an earlier value once moves made for that one should no longer count. A round
    * number works; whose turn it is doesn't. `defineSimultaneousGame` does this for you.
    */
@@ -150,6 +162,7 @@ type GameViewBase = {
   /** Increments on every change (join, start, move). */
   version: number;
   players: PublicPlayer[];
+  /** Who the game is waiting for. Other players may still be allowed some moves, such as resigning. */
   activePlayers: PlayerId[];
   /** When the game's current deadline expires (epoch ms, server time), if it has one. For countdowns, use it with `now`. */
   deadline: number | null;
@@ -204,3 +217,4 @@ export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];
 export type ErrorResponse = { error: { code: ErrorCode; message: string } };
 
 export * from './simultaneous.ts';
+export * from './turn-based.ts';

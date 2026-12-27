@@ -2,7 +2,7 @@
  * Test-only games. The server's tests deliberately don't use any real game package,
  * which keeps the server honest about being game-agnostic.
  */
-import { defineGame, err, ok, type PlayerId } from '@gs/sdk';
+import { defineGame, defineTurnBasedGame, err, notYourTurn, ok, type PlayerId } from '@gs/sdk';
 
 // --- Sequential: players take turns adding 1-3; whoever reaches the target wins. ---------
 // With `turnTimeMs`, a player who runs out of time has their turn skipped (timing primitives).
@@ -18,7 +18,11 @@ export type CounterState = {
 
 export type CounterMove = { add: 1 | 2 | 3 };
 
-export const counterGame = defineGame<CounterState, CounterMove, { target: number; turnTimeMs: number | null }>({
+export const counterGame = defineTurnBasedGame<
+  CounterState,
+  CounterMove,
+  { target: number; turnTimeMs: number | null }
+>({
   type: 'counter',
   minPlayers: 2,
   maxPlayers: 3,
@@ -39,7 +43,7 @@ export const counterGame = defineGame<CounterState, CounterMove, { target: numbe
     const turn = count >= state.target ? state.turn : (state.turn + 1) % state.players.length;
     return ok({ ...state, count, turn, turnStartedAt: now });
   },
-  activePlayers: (state) => (state.count >= state.target ? [] : [state.players[state.turn]!]),
+  turn: (state) => state.players[state.turn]!,
   outcome: (state) => (state.count >= state.target ? { winners: [state.players[state.turn]!] } : null),
   deadline: (state) => (state.turnTimeMs === null ? null : state.turnStartedAt + state.turnTimeMs),
   onDeadline: (state, { now }) => ({ ...state, turn: (state.turn + 1) % state.players.length, turnStartedAt: now }),
@@ -74,7 +78,8 @@ export const secretPickGame = defineGame<SecretPickState, SecretPickMove, { roun
     history: [],
     scores: Object.fromEntries(players.map((p) => [p, 0])),
   }),
-  parseMove(input) {
+  parseMove(input, state, player) {
+    if (player in state.pending) return notYourTurn();
     const pick = (input as { pick?: unknown } | null)?.pick;
     return Number.isInteger(pick) && (pick as number) >= 1 && (pick as number) <= 10
       ? ok({ pick: pick as number })
