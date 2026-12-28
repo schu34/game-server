@@ -17,6 +17,7 @@ import {
   type SetupContext,
   type TransitionContext,
 } from './index.ts';
+import { withPhaseTimer, type TimedState } from './phase-timer.ts';
 
 export type Decisions<TDecision extends Json> = { [player: PlayerId]: TDecision };
 
@@ -72,10 +73,9 @@ export type SimultaneousGameDefinition<TState extends Json, TDecision extends Js
 };
 
 /** The state the server stores for a simultaneous game: your state plus round bookkeeping. */
-export type SimultaneousState<TState extends Json, TDecision extends Json> = {
+export type SimultaneousState<TState extends Json, TDecision extends Json> = TimedState & {
   players: PlayerId[];
   round: number;
-  roundStartedAt: number;
   decisions: Decisions<TDecision>;
   game: TState;
 };
@@ -105,17 +105,12 @@ export function defineSimultaneousGame<TState extends Json, TDecision extends Js
     return spec.deciders ? spec.deciders(state.game, state.players) : state.players;
   };
   const undecided = (state: State) => deciders(state).filter((p) => !(p in state.decisions));
-  const roundDeadline = (state: State): number | null => {
-    if (spec.outcome(state.game)) return null;
-    const limit = spec.timeLimitMs?.(state.game) ?? null;
-    return limit === null ? null : state.roundStartedAt + limit;
-  };
 
   const resolveRound = (state: State, now: number, timedOut: boolean): State => {
     const round = state.round;
     const missing = undecided(state);
     const game = spec.resolve(state.game, state.decisions, { now, round, missing, timedOut });
-    return { ...state, game, round: spec.outcome(game) ? round : round + 1, roundStartedAt: now, decisions: {} };
+    return { ...state, game, round: spec.outcome(game) ? round : round + 1, decisions: {} };
   };
 
   const definition: GameDefinition<State, TDecision, TConfig> = {
@@ -125,7 +120,7 @@ export function defineSimultaneousGame<TState extends Json, TDecision extends Js
     parseConfig: spec.parseConfig,
 
     setup(ctx) {
-      return { players: ctx.players, round: 1, roundStartedAt: ctx.now, decisions: {}, game: spec.setup(ctx) };
+      return { players: ctx.players, round: 1, decisions: {}, game: spec.setup(ctx), turnEndsAt: null };
     },
 
     parseMove(input, state, player) {
@@ -154,15 +149,16 @@ export function defineSimultaneousGame<TState extends Json, TDecision extends Js
         decided: all.filter((p) => p in state.decisions),
         waitingOn: undecided(state),
         yourDecision: viewer !== null && viewer in state.decisions ? state.decisions[viewer]! : null,
-        roundDeadline: roundDeadline(state),
+        roundDeadline: state.turnEndsAt,
         game: spec.view ? spec.view(state.game, viewer) : state.game,
       };
     },
   };
 
-  if (spec.timeLimitMs) {
-    definition.deadline = roundDeadline;
-    definition.onDeadline = (state, ctx) => resolveRound(state, ctx.now, true);
-  }
-  return definition;
+  if (!spec.timeLimitMs) return definition;
+  // Each round is a phase, so the clock starts again when one resolves.
+  return withPhaseTimer(definition, {
+    limitMs: (state) => spec.timeLimitMs!(state.game),
+    onTimeout: (state, _missing, { now }) => resolveRound(state, now, true),
+  });
 }

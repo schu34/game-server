@@ -1,4 +1,7 @@
-/** The time limits behind `phaseTimer` in `defineGame` and `turnTimer` in `defineTurnBasedGame`. */
+/**
+ * The time limits behind `phaseTimer` in `defineGame`, `turnTimer` in `defineTurnBasedGame` and `timeLimitMs` in
+ * `defineSimultaneousGame`.
+ */
 import { ok, type GameDefinition, type Json, type PlayerId, type Result, type TransitionContext } from './index.ts';
 
 /** What the state of a game with a `phaseTimer` or `turnTimer` must include. */
