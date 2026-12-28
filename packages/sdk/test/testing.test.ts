@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { defineGame, err, noConfig, ok, type GameSpec, type PlayerId } from '../src/index.ts';
+import { defineGame, err, noConfig, notYourTurn, ok, type GameSpec, type PlayerId } from '../src/index.ts';
 import { playMove, playTogether, startGame } from '../src/testing.ts';
 
 type State = { ready: PlayerId[] };
@@ -88,19 +88,40 @@ describe('startGame and playMove', () => {
     assert.throws(() => playMove(later, state, 'a', 'ready'), /must define phase/);
   });
 
+  /** Only ever waits for a, and only a may move. */
+  const onlyForA: GameSpec<State, 'ready', null> = {
+    ...spec,
+    activePlayers: () => ['a'],
+    parseMove: (input, _state, player) =>
+      player !== 'a' ? notYourTurn() : input === 'ready' ? ok('ready') : err('not ready'),
+    legalMoves: (_state, player) => (player === 'a' ? ['ready'] : []),
+  };
+
   it('throw when legalMoves lists a move that parseMove refuses, or nothing for a player the game is waiting for', () => {
-    const turns = { ...spec, activePlayers: () => ['a'] };
     const listing = (moves: string[]) =>
-      defineGame<State, 'ready', null>({
-        ...turns,
-        parseMove: (input) => (input === 'ready' ? ok('ready') : err('not ready')),
-        legalMoves: () => moves,
-      });
+      defineGame<State, 'ready', null>({ ...onlyForA, legalMoves: (_state, player) => (player === 'a' ? moves : []) });
     assert.throws(
       () => startGame(listing(['ready', 'steady']), ['a', 'b']),
-      /lists "steady", but parseMove says: not ready/,
+      /lists "steady" for a, but parseMove says: not ready/,
     );
     assert.throws(() => startGame(listing([]), ['a', 'b']), /waiting for a, who has no legal move/);
-    assert.deepEqual(startGame(listing(['ready']), ['a', 'b']), { ready: [] });
+    assert.deepEqual(startGame(onlyForA, ['a', 'b']), { ready: [] });
+  });
+
+  it('throw when legalMoves offers a move to a player who cannot make it now', () => {
+    const forgetful = defineGame<State, 'ready', null>({ ...onlyForA, legalMoves: () => ['ready'] });
+    assert.throws(
+      () => startGame(forgetful, ['a', 'b']),
+      /lists "ready" for b, but parseMove says: It is not your turn/,
+    );
+  });
+
+  it('do not ask for legal moves once the game is over', () => {
+    const over = defineGame<State, 'ready', null>({
+      ...onlyForA,
+      outcome: (state) => (state.ready.length > 0 ? { draw: true } : null),
+      legalMoves: (state, player) => (player === 'a' && state.ready.length === 0 ? ['ready'] : []),
+    });
+    assert.deepEqual(playMove(over, startGame(over, ['a', 'b']), 'a', 'ready').ready, ['a']);
   });
 });

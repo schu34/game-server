@@ -81,7 +81,7 @@ weaken a failing test to get there; fix the cause, or say plainly that you could
 - **Every outgoing state goes through the game's `view`.** That covers responses, SSE and anything
   new you add. Never send the raw record: key hashes, the seed and the move log stay server-side.
   The tests assert this; keep them passing and extend them for new endpoints.
-- **`legalMoves` is the one thing sent that doesn't go through `view`.** Send it only to the player it was made for, never
+- **`legalMoves` is the one private thing sent that doesn't go through `view`.** Send it only to the player it was made for, never
   to anyone else or to spectators, and don't log it.
 - **The game decides who may make a move,** in `parseMove`. The server checks the key, status, deadline and
   phase, but never the turn: `activePlayers` only says who the game is waiting for.
@@ -134,8 +134,9 @@ weaken a failing test to get there; fix the cause, or say plainly that you could
    typed move. Return only the fields the move needs, never `input` itself: the parsed move is saved with the game. Annotate the return type of every parse function, `parseConfig` included,
    even when it's written inline (`parseMove(input, state): Result<Move>`). Without it, a mistyped
    field is reported on the function's first line or where it's passed to `defineGame`, not at the
-   `return`. If a player's options are few enough to list, implement `legalMoves` too (see `games/connect-four`), so that
-   clients needn't know the rules. `startGame` and `playMove` then check it against `parseMove` in your tests.
+   `return`. If a player's options are few enough to list, implement `legalMoves` too, so that
+   clients needn't know the rules. `startGame` and `playMove` then check in your tests that `parseMove`
+   accepts every move listed; they can't tell if one is missing. (`defineSimultaneousGame` doesn't have it.)
 5. **Declare config honestly.** Implement `parseConfig` with `parseOptions`, which fills in your defaults and rejects
    options you didn't name, then check each value. If the game takes no config, use `noConfig`.
 6. **Hidden information needs `view`.** If any player shouldn't see part of the state (hands, secret

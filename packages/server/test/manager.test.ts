@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { defineGame, err, ErrorCode, noConfig, notYourTurn, ok, type GameView } from '@gs/sdk';
+import { defineGame, err, ErrorCode, noConfig, notYourTurn, ok, type GameView, type Json } from '@gs/sdk';
 import { GameError, GameManager, GameRegistry, MemoryStore } from '../src/index.ts';
 import { assertJson } from '../src/core/json.ts';
 import { counterGame, secretPickGame, type CounterState, type SecretPickState } from './fixtures/games.ts';
+import { LEVEL, captureLogger } from './fixtures/logger.ts';
 import { moveNow } from './fixtures/move-now.ts';
 
 function setup() {
@@ -218,6 +219,56 @@ describe('legal moves', () => {
     await manager.join(id, 'b');
     const game = await manager.start(id, a.key);
     assert.ok(game.status === 'active' && !('legalMoves' in game));
+  });
+});
+
+describe('a game whose legalMoves is wrong', () => {
+  /** Anyone may move, and it's over after three moves. */
+  const listing = (legalMoves: () => Json[]) =>
+    defineGame<{ moves: number }, 'go'>({
+      type: 'listing',
+      minPlayers: 1,
+      maxPlayers: 1,
+      parseConfig: noConfig,
+      setup: () => ({ moves: 0 }),
+      parseMove: () => ok('go'),
+      applyMove: (state) => ok({ moves: state.moves + 1 }),
+      activePlayers: () => ['p1'],
+      outcome: (state) => (state.moves >= 3 ? { draw: true } : null),
+      legalMoves,
+    });
+
+  it('can still be played: the list is left out, and the error is logged', async () => {
+    const broken: [string, () => unknown][] = [
+      ['throws', () => assert.fail('oops')],
+      ['not a list', () => 'go'],
+      ['nothing', () => undefined],
+      ['not JSON', () => [NaN]],
+    ];
+    for (const [name, legalMoves] of broken) {
+      const { logger, entries } = captureLogger();
+      const registry = new GameRegistry().register(listing(legalMoves as () => Json[]));
+      const manager = new GameManager({ registry, logger });
+      const { id } = await manager.create('listing');
+      const { key, game } = await manager.join(id, 'a'); // starts the game
+      assert.ok(game.status === 'active' && !('legalMoves' in game), name);
+      const moved = await manager.move(id, key, 'go', game.phase);
+      assert.deepEqual(stateOf(moved), { moves: 1 }, name);
+      assert.ok(!('legalMoves' in (await manager.get(id, key))), name);
+      const errors = entries.filter(({ level }) => level === LEVEL.error);
+      assert.equal(errors.length, 3, name);
+      assert.equal(errors[0]!.gameId, id);
+    }
+  });
+
+  it('is not asked once the game is over', async () => {
+    const manager = new GameManager({ registry: new GameRegistry().register(listing(() => ['go'])) });
+    const { id } = await manager.create('listing');
+    const joined = await manager.join(id, 'a');
+    let { game } = joined;
+    for (let i = 0; i < 3; i++) game = await manager.move(id, joined.key, 'go', phaseOf(game));
+    assert.ok(game.status === 'finished');
+    assert.deepEqual(game.legalMoves, []);
   });
 });
 

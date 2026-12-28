@@ -118,7 +118,7 @@ export interface GameDefinition<TState extends Json = Json, TMove extends Json =
    *
    * Optional: leave it out if there are too many to list. The server sends the list to that player with their view,
    * so clients don't need to know the rules. It DOESN'T go through `view`: the list, or a move missing from it, must
-   * not give away anything the player can't see.
+   * not give away anything the player can't see. If this throws, the server logs it and sends the view without the list.
    */
   legalMoves?(state: TState, player: PlayerId): Json[];
 
@@ -222,7 +222,7 @@ export type StartedGameView<TState extends Json = Json, TMove extends Json = Jso
   state: TState;
   /**
    * Every move you can make now, ready to send. Empty if there are none, or the game is over. Left out for spectators,
-   * and by games that don't list their moves.
+   * by games that don't list their moves, and if the game failed to list them.
    */
   legalMoves?: TMove[];
 };
