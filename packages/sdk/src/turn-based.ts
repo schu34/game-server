@@ -101,8 +101,8 @@ function withTurnTimer<TState extends Json, TMove extends Json, TConfig extends 
 }
 
 /**
- * Who plays after `player`, going round `order` and back to the start. `canPlay` skips players who can't, such as
- * those who are out. If nobody else can play, it's `player` again; if `player` can't either, that's a bug in the
+ * Who plays after `player`, going round `order` and back to the start. `order` has each player once, and keeps
+ * those who are out: `canPlay` skips players who can't take a turn. If nobody else can play, it's `player` again; if `player` can't either, that's a bug in the
  * game, so it throws.
  */
 export function nextPlayer(
