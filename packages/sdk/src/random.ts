@@ -15,9 +15,11 @@ export type SeededRandom = {
 /**
  * A random generator that always gives the same results for the same seed and scope.
  *
- * Keep only `setup`'s `seed` in your state, and use a different scope each time you need new randomness: for example
- * `seededRandom(state.seed, 'deck', state.round)`. Reusing a scope repeats the same results. Don't put the generator
- * itself in state: it isn't JSON.
+ * EACH SEED AND SCOPE TOGETHER MUST BE UNIQUE. A second generator with the same ones repeats the first one's results, so
+ * put everything that tells this use from the others in the scope. If each player rolls their own dice every round, that
+ * is `seededRandom(state.seed, 'dice', state.round, player)`: without `player`, they would all roll the same.
+ *
+ * Keep only `setup`'s `seed` in your state. Don't put the generator itself there: it isn't JSON.
  *
  * THE SEED IS SECRET. Anyone who has it can work out every roll and card, so leave it out of `view`. The results
  * themselves are safe to show: they reveal nothing about the seed or about other results.
