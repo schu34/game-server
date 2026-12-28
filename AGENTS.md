@@ -140,9 +140,11 @@ weaken a failing test to get there; fix the cause, or say plainly that you could
    for a spectator (`viewer === null`). The default view exposes everything. `activePlayers` is
    public too, so don't leak secrets through it.
 7. **Decide what happens when a player stops responding.** Without a time limit, the game waits for them forever.
-   With `defineTurnBasedGame`, use `turnTimer`, and add `TimedState` to your state (see `games/tic-tac-toe`). With
-   `defineSimultaneousGame`, use `timeLimitMs`. With `defineGame`, use `phaseTimer`, also with `TimedState`: it restarts
-   the clock when `phase` changes. Write `deadline` and `onDeadline` yourself only if none of these fit.
+   Take the limit from the config, checked with `isValidTimeLimit`.
+   - With `defineTurnBasedGame`, use `turnTimer`, and add `TimedState` to your state (see `games/tic-tac-toe`).
+   - With `defineSimultaneousGame`, use `timeLimitMs`.
+   - With `defineGame`, use `phaseTimer`, also with `TimedState`: it restarts the clock when `phase` changes.
+   - Write `deadline` and `onDeadline` yourself only if none of these fit.
 8. **Use `type` aliases, not `interface`,** for state and config, so TypeScript can check them
    against `Json`.
 9. **Test the rules directly** in `test/rules.test.ts`: `startGame` and `playMove` from

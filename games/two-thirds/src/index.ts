@@ -12,6 +12,7 @@ import {
   err,
   fieldsOf,
   isIntegerInRange,
+  isValidTimeLimit,
   ok,
   parseOptions,
   type Outcome,
@@ -53,7 +54,7 @@ function parseConfig(input: unknown): Result<Config> {
   if (!isIntegerInRange(rounds, 1, MAX_ROUNDS)) {
     return err(`rounds must be an integer from 1 to ${MAX_ROUNDS}`);
   }
-  if (roundTimeMs !== null && !isIntegerInRange(roundTimeMs, 1)) {
+  if (!isValidTimeLimit(roundTimeMs)) {
     return err('roundTimeMs must be a positive integer or null');
   }
   return ok({ rounds, roundTimeMs });
