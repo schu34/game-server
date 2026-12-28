@@ -108,7 +108,7 @@ parseMove(input, state, player): Result<Move> {
 ```
 
 Such a game should also define `phase` (below), or an out-of-turn move would invalidate the one the other player is
-choosing. Counting the moves made in turn works.
+choosing. Counting the turns works, as long as it includes those that end because time ran out.
 
 ### Everyone decides at once: `defineSimultaneousGame`
 

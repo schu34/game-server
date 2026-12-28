@@ -67,9 +67,38 @@ describe('defineGame with a phaseTimer', () => {
     assert.equal(everyMove.deadline!(state), 130);
   });
 
+  it('only allows a phaseTimer if every kind of state has turnEndsAt', () => {
+    type Mixed = (TimedState & { kind: 'timed' }) | { kind: 'untimed' };
+    // @ts-expect-error: the timer would be called with states it can't set the end of the phase on
+    const timer: GameSpec<Mixed, 'go'>['phaseTimer'] = { limitMs: () => 1, onTimeout: (state) => state };
+    assert.ok(timer); // the check is the type error above
+  });
+
+  it('does not let the game change the clock itself', () => {
+    const cheating = defineGame({ ...spec, applyMove: (state) => ok({ ...state, turnEndsAt: 999 }) });
+    const state = playMove(cheating, startGame(cheating, ['a', 'b']), 'a', 'ready');
+    assert.equal(cheating.deadline!(state), 100);
+  });
+
+  it('moves the deadline on even if a timeout changes nothing', () => {
+    const waits = defineGame({ ...spec, phaseTimer: { limitMs: () => 100, onTimeout: (state) => state } });
+    assert.equal(waits.deadline!(waits.onDeadline!(startGame(waits, ['a', 'b']), { now: 100 })), 200);
+  });
+
+  it('gives no limit to a phase that began before the game had a timer', () => {
+    const { turnEndsAt: _, ...saved } = startGame(game, ['a', 'b']);
+    assert.equal(game.deadline!(saved as State), null);
+    let state = playMove(game, saved as State, 'a', 'ready', 10);
+    assert.equal(game.deadline!(state), null);
+    state = playMove(game, state, 'b', 'ready', 20);
+    assert.equal(game.deadline!(state), 120);
+  });
+
   it('refuses a deadline as well, and adds none without a timer', () => {
     const timer = { deadline: () => null, onDeadline: (state: State) => state };
+    const { onDeadline } = timer;
     assert.throws(() => defineGame({ ...spec, ...timer }), /either a timer or deadline/);
+    assert.throws(() => defineGame({ ...spec, onDeadline }), /either a timer or deadline/);
     const { phaseTimer: _, ...untimed } = spec;
     assert.equal(defineGame<State, 'ready', null>(untimed).deadline, undefined);
   });

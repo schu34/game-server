@@ -54,7 +54,7 @@ export function defineTurnBasedGame<TState extends Json, TMove extends Json = Js
   if (!turnTimer) return definition;
   const timer: TurnTimer<TState> = turnTimer;
   return withPhaseTimer(definition, {
-    limitMs: timer.limitMs,
+    limitMs: (state) => timer.limitMs(state),
     onTimeout: (state, [player], ctx) => timer.onTimeout(state, player!, ctx),
   });
 }

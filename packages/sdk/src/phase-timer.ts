@@ -16,7 +16,8 @@ export type PhaseTimer<TState extends Json> = {
 
   /**
    * Time ran out while the game was waiting for `missing`. Return the next state: they lose, pass, or have a move
-   * made for them. If the game isn't over, what comes next gets its own time limit.
+   * made for them. If the game isn't over, what comes next gets its own time limit, and `phase` must have changed:
+   * otherwise a late move, chosen before time ran out, still counts.
    */
   onTimeout(state: TState, missing: PlayerId[], ctx: TransitionContext): TState;
 };
@@ -29,7 +30,8 @@ export function withPhaseTimer<TState extends Json, TMove extends Json, TConfig 
   if (game.deadline || game.onDeadline) throw new Error(`${game.type}: use either a timer or deadline, not both`);
 
   // The option's type only allows a timer when the state has `turnEndsAt`.
-  const endOf = (state: TState) => (state as TState & TimedState).turnEndsAt;
+  // Games saved before the game had a timer don't have it, so their current phase has no limit.
+  const endOf = (state: TState) => (state as TState & Partial<TimedState>).turnEndsAt ?? null;
   const withEnd = (state: TState, turnEndsAt: number | null): TState => Object.assign({}, state, { turnEndsAt });
   const startClock = (state: TState, now: number): TState => {
     const limit = game.outcome(state) ? null : timer.limitMs(state);

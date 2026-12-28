@@ -127,6 +127,19 @@ describe('defineTurnBasedGame with a turnTimer', () => {
     }
   });
 
+  it('calls the timer as a method, so that it can use `this`', () => {
+    const timer = {
+      ms: 70,
+      limitMs() {
+        return this.ms;
+      },
+      onTimeout: (state: TimedGame) => state,
+    };
+    const { deadline: _, onDeadline: __, ...untimed } = timedGame(() => null);
+    const timed = defineTurnBasedGame<TimedGame>({ ...untimed, turn: (state) => state.turn, turnTimer: timer });
+    assert.equal(timed.deadline!(startGame(timed, ['a', 'b'])), 70);
+  });
+
   it('only allows a turnTimer if every kind of state has turnEndsAt', () => {
     type Mixed = (TimedState & { kind: 'timed' }) | { kind: 'untimed' };
     // @ts-expect-error: the timer would be called with states it can't set the end of the turn on

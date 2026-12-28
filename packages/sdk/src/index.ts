@@ -157,7 +157,7 @@ export type GameSpec<TState extends Json, TMove extends Json, TConfig extends Js
    * (one of several players deciding, or a draw offer) leaves the time running. Without `phase`, every move starts it.
    * The state must include `turnEndsAt` (see `TimedState`). It replaces `deadline` and `onDeadline`.
    */
-  phaseTimer?: TState extends TimedState ? PhaseTimer<TState> : never;
+  phaseTimer?: [TState] extends [TimedState] ? PhaseTimer<TState> : never;
 };
 
 /** Defines a game from its rules: everything in `GameDefinition`, and optionally a `phaseTimer`. */
