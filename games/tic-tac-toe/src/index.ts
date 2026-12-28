@@ -93,6 +93,8 @@ export const ticTacToe = defineTurnBasedGame<TicTacToeState, TicTacToeMove, TicT
     return ok({ cell });
   },
 
+  legalMoves: ({ board }) => board.flatMap((mark, cell): TicTacToeMove[] => (mark === null ? [{ cell }] : [])),
+
   applyMove(state, { cell }, player) {
     return ok(
       produce(state, (draft) => {
