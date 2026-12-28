@@ -48,7 +48,7 @@ export type TurnBasedGameDefinition<TState extends Json, TMove extends Json, TCo
    * Limits the time for each move. Every move starts the clock again, even one that keeps the turn.
    * The state must include `turnEndsAt` (see `TimedState`). It replaces `deadline` and `onDeadline`, so don't define those too.
    */
-  turnTimer?: TState extends TimedState ? TurnTimer<TState> : never;
+  turnTimer?: [TState] extends [TimedState] ? TurnTimer<TState> : never;
 };
 
 /** `parseMove` is only called for the player whose turn it is. */

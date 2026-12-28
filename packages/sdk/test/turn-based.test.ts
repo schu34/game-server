@@ -1,6 +1,15 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { defineTurnBasedGame, err, noConfig, notYourTurn, ok, type PlayerId, type TimedState } from '../src/index.ts';
+import {
+  defineTurnBasedGame,
+  err,
+  noConfig,
+  notYourTurn,
+  ok,
+  type PlayerId,
+  type TimedState,
+  type TurnBasedGameDefinition,
+} from '../src/index.ts';
 import { playMove, startGame } from '../src/testing.ts';
 
 type State = { turn: PlayerId | null; over: boolean };
@@ -111,6 +120,13 @@ describe('defineTurnBasedGame with a turnTimer', () => {
         turnTimer: { limitMs: () => 100, onTimeout: (state) => state },
       });
     assert.throws(define, /either turnTimer or deadline/);
+  });
+
+  it('only allows a turnTimer if every kind of state has turnEndsAt', () => {
+    type Mixed = (TimedState & { kind: 'timed' }) | { kind: 'untimed' };
+    // @ts-expect-error: the timer would be called with states it can't set the end of the turn on
+    const timer: TurnBasedGameDefinition<Mixed, 'go'>['turnTimer'] = { limitMs: () => 1, onTimeout: (state) => state };
+    assert.ok(timer); // the check is the type error above
   });
 
   it('has no deadline without a turnTimer', () => {
