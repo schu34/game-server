@@ -157,7 +157,7 @@ Player keys are issued once at join time; send them as `Authorization: Bearer <k
 | Request                                         | Auth     |                                                                                                                    |
 | ----------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------ |
 | `GET /game-types`                               |          | registered games                                                                                                   |
-| `POST /games` `{type, config?}`                 |          | create (lobby)                                                                                                     |
+| `POST /games` `{type, config?}`                 |          | create (lobby); 400 if the game rejects the config                                                                 |
 | `POST /games/:id/players` `{name}`              |          | join → `{playerId, key, game}`; auto-starts when full                                                              |
 | `POST /games/:id/start`                         | key      | start early (≥ minPlayers)                                                                                         |
 | `GET /games/:id[?since=N]`                      | optional | game view; `{unchanged:true}` if version ≤ N                                                                       |

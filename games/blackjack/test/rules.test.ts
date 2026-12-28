@@ -86,6 +86,7 @@ describe('blackjack rules', () => {
   it('validates config and moves', () => {
     assert.deepEqual(unwrap(blackjack.parseConfig(undefined)), { hands: 5 });
     for (const hands of [0, 21, 1.5, '3']) assert.equal(blackjack.parseConfig({ hands }).ok, false, String(hands));
+    assert.equal(blackjack.parseConfig({ hand: 3 }).ok, false); // a misspelled option
     const state = dealt(['a', 'b'], TABLE);
     for (const bad of [null, undefined, 'hit', {}, { action: 'double' }]) {
       assert.equal(blackjack.parseMove(bad, state, 'a').ok, false, JSON.stringify(bad));
