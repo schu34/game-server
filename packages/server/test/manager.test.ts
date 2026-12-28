@@ -191,6 +191,36 @@ describe('GameManager lifecycle (sequential game)', () => {
   });
 });
 
+describe('legal moves', () => {
+  it('sends each player their own, and nothing to spectators', async () => {
+    const { manager } = setup();
+    const { id } = await manager.create('counter', { target: 3 });
+    const a = await manager.join(id, 'a');
+    const b = await manager.join(id, 'b');
+    assert.ok(!('legalMoves' in b.game)); // still a lobby
+    const started = await manager.start(id, a.key);
+    assert.ok(started.status === 'active');
+    assert.deepEqual(started.legalMoves, [{ add: 1 }, { add: 2 }, { add: 3 }]);
+    const theirs = await manager.get(id, b.key);
+    assert.ok(theirs.status === 'active');
+    assert.deepEqual(theirs.legalMoves, []);
+    assert.ok(!('legalMoves' in (await manager.get(id))));
+
+    const finished = await manager.move(id, a.key, started.legalMoves![2], started.phase);
+    assert.ok(finished.status === 'finished');
+    assert.deepEqual(finished.legalMoves, []);
+  });
+
+  it('leaves them out for games that do not list them', async () => {
+    const { manager } = setup();
+    const { id } = await manager.create('secret-pick');
+    const a = await manager.join(id, 'a');
+    await manager.join(id, 'b');
+    const game = await manager.start(id, a.key);
+    assert.ok(game.status === 'active' && !('legalMoves' in game));
+  });
+});
+
 describe('parseMove → applyMove', () => {
   it('applyMove only ever sees moves that parseMove accepted', async () => {
     const calls: { parse: unknown[][]; apply: unknown[][] } = { parse: [], apply: [] };

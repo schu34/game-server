@@ -36,6 +36,18 @@ describe('defineTurnBasedGame', () => {
     assert.deepEqual(game.parseMove('go', state, 'a'), notYourTurn());
   });
 
+  it('lists legal moves only for the player whose turn it is, and only if the game does', () => {
+    assert.equal(game.legalMoves, undefined);
+    const listing = defineTurnBasedGame<State, 'go'>({
+      ...game,
+      turn: (state) => state.turn,
+      legalMoves: () => ['go'],
+    });
+    assert.deepEqual(listing.legalMoves!({ turn: 'b', over: false }, 'b'), ['go']);
+    assert.deepEqual(listing.legalMoves!({ turn: 'b', over: false }, 'a'), []);
+    assert.deepEqual(listing.legalMoves!({ turn: 'b', over: true }, 'b'), []);
+  });
+
   it("is waiting for nobody once the game is over, or when it is nobody's turn", () => {
     for (const state of [
       { turn: 'a', over: true },

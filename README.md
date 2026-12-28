@@ -61,6 +61,9 @@ A game is pure functions over JSON state (`GameDefinition<TState, TMove, TConfig
   deadline: the server refuses to save a game that is waiting for nobody
 - `outcome(state)` → `null` | `{ winners }` | `{ draw: true }`
 - `view?(state, viewer)` → redacted state. **Required for any game with hidden information** (example: `games/blackjack`).
+- `legalMoves?(state, player)` → every move the player can make now, as a client would send it. The server sends it to that
+  player as `legalMoves` in their view, so that clients don't need to know the rules. It doesn't go through `view`, so it
+  must not give away anything they can't see
 - `parseConfig(input)` → validated config (`undefined` if none was sent); use `noConfig` if the game takes none
 - `deadline?(state)` / `onDeadline?(state, { now })` → timing primitives (below)
 - `phase?(state)` → which turn or round it is, so late moves can be refused (below); only needed if several players
@@ -181,7 +184,7 @@ Player keys are issued once at join time; send them as `Authorization: Bearer <k
 | `POST /games` `{type, config?}`                 |          | create (lobby); 400 if the game rejects the config                                                                 |
 | `POST /games/:id/players` `{name}`              |          | join → `{playerId, key, game}`; auto-starts when full                                                              |
 | `POST /games/:id/start`                         | key      | start early (≥ minPlayers)                                                                                         |
-| `GET /games/:id[?since=N]`                      | optional | game view; `{unchanged:true}` if version ≤ N                                                                       |
+| `GET /games/:id[?since=N]`                      | optional | game view, with a player's `legalMoves` if the game lists them; `{unchanged:true}` if version ≤ N                  |
 | `POST /games/:id/moves` `{move, expectedPhase}` | key      | submit a move chosen from the view with that `phase`                                                               |
 | `GET /games/:id/events`                         | optional | SSE stream of game views: the player's with a key, else the spectator's (`id:` = version; honours `Last-Event-ID`) |
 

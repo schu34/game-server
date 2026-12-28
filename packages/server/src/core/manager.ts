@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { EventEmitter } from 'node:events';
-import { ErrorCode, type Failure, type GameView, type JoinResponse, type PlayerId } from '@gs/sdk';
+import { ErrorCode, type Failure, type GameView, type JoinResponse, type Json, type PlayerId } from '@gs/sdk';
 import { findPlayerByKey, issueKey } from './auth.ts';
 import { GameError } from './errors.ts';
 import { assertJson } from './json.ts';
@@ -413,6 +413,7 @@ export class GameManager {
       now: this.#now().getTime(),
       phase: phaseOf(definition, record),
       state: definition.view ? definition.view(state, viewer) : state,
+      ...(definition.legalMoves && viewer !== null ? { legalMoves: legalMovesOf(definition, record, viewer) } : {}),
     };
   }
 
@@ -468,6 +469,14 @@ function phaseOf(definition: AnyGameDefinition, record: StartedRecord): number {
   const phase = definition.phase(record.state);
   if (!Number.isInteger(phase)) throw new TypeError(`${record.type}.phase returned ${phase}, which is not an integer`);
   return phase;
+}
+
+/** What a player can do now, for their own view only. */
+function legalMovesOf(definition: AnyGameDefinition, record: StartedRecord, player: PlayerId): Json[] {
+  if (record.status !== 'active') return [];
+  const moves = definition.legalMoves!(record.state, player);
+  assertJson(moves, `$legalMoves(${record.type}.legalMoves)`);
+  return moves;
 }
 
 /**

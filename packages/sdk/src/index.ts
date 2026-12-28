@@ -113,6 +113,16 @@ export interface GameDefinition<TState extends Json = Json, TMove extends Json =
   onDeadline?(state: TState, ctx: TransitionContext): TState;
 
   /**
+   * Every move this player could make now, each written as a client would send it, so that `parseMove` accepts it.
+   * Empty if there are none, such as when it isn't their turn (`defineTurnBasedGame` sees to that).
+   *
+   * Optional: leave it out if there are too many to list. The server sends the list to that player with their view,
+   * so clients don't need to know the rules. It DOESN'T go through `view`: the list, or a move missing from it, must
+   * not give away anything the player can't see.
+   */
+  legalMoves?(state: TState, player: PlayerId): Json[];
+
+  /**
    * Who the game is waiting for: whose turn it is, or everyone still to decide in a simultaneous phase.
    * It tells clients whose move it is, but doesn't decide who may move: `parseMove` does.
    *
@@ -197,9 +207,10 @@ export type LobbyGameView = GameViewBase & { status: 'lobby' };
 
 /**
  * A game that has started. `state` has already been passed through the game's `view`.
- * `TState` is what that view returns; the wire carries plain JSON, so it is the client's claim.
+ * `TState` is what that view returns, and `TMove` what a client sends; the wire carries plain JSON, so they are the
+ * client's claim.
  */
-export type StartedGameView<TState extends Json = Json> = GameViewBase & {
+export type StartedGameView<TState extends Json = Json, TMove extends Json = Json> = GameViewBase & {
   status: 'active' | 'finished';
   /**
    * Server time (epoch ms) when this view was made. `deadline - now` is the time left, whatever the client's own
@@ -209,10 +220,16 @@ export type StartedGameView<TState extends Json = Json> = GameViewBase & {
   /** Send this back as `expectedPhase` with a move chosen from this view. */
   phase: number;
   state: TState;
+  /**
+   * Every move you can make now, ready to send. Empty if there are none, or the game is over. Left out for spectators,
+   * and by games that don't list their moves.
+   */
+  legalMoves?: TMove[];
 };
 
 /** What any client sees of a game. Check `status` to narrow it: only started games have `state`. */
-export type GameView<TState extends Json = Json> = LobbyGameView | StartedGameView<TState>;
+export type GameView<TState extends Json = Json, TMove extends Json = Json> =
+  LobbyGameView | StartedGameView<TState, TMove>;
 
 export type JoinResponse = { playerId: PlayerId; key: string; game: GameView };
 

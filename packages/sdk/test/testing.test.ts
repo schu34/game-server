@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { defineGame, noConfig, ok, type GameSpec, type PlayerId } from '../src/index.ts';
+import { defineGame, err, noConfig, ok, type GameSpec, type PlayerId } from '../src/index.ts';
 import { playMove, playTogether, startGame } from '../src/testing.ts';
 
 type State = { ready: PlayerId[] };
@@ -86,5 +86,21 @@ describe('startGame and playMove', () => {
     });
     const state = startGame(later, ['a', 'b']);
     assert.throws(() => playMove(later, state, 'a', 'ready'), /must define phase/);
+  });
+
+  it('throw when legalMoves lists a move that parseMove refuses, or nothing for a player the game is waiting for', () => {
+    const turns = { ...spec, activePlayers: () => ['a'] };
+    const listing = (moves: string[]) =>
+      defineGame<State, 'ready', null>({
+        ...turns,
+        parseMove: (input) => (input === 'ready' ? ok('ready') : err('not ready')),
+        legalMoves: () => moves,
+      });
+    assert.throws(
+      () => startGame(listing(['ready', 'steady']), ['a', 'b']),
+      /lists "steady", but parseMove says: not ready/,
+    );
+    assert.throws(() => startGame(listing([]), ['a', 'b']), /waiting for a, who has no legal move/);
+    assert.deepEqual(startGame(listing(['ready']), ['a', 'b']), { ready: [] });
   });
 });

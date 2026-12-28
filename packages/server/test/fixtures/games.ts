@@ -38,6 +38,7 @@ export const counterGame = defineTurnBasedGame<
     const add = (input as { add?: unknown } | null)?.add;
     return add === 1 || add === 2 || add === 3 ? ok({ add }) : err('add must be 1, 2 or 3');
   },
+  legalMoves: () => [{ add: 1 }, { add: 2 }, { add: 3 }],
   applyMove(state, { add }, _player, { now }) {
     const count = state.count + add;
     const turn = count >= state.target ? state.turn : (state.turn + 1) % state.players.length;
