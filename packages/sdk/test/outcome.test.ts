@@ -15,4 +15,9 @@ describe('othersWin', () => {
     assert.equal(othersWin(players, null), null);
     assert.equal(othersWin(players, []), null);
   });
+
+  it('throws if a loser is not one of the players, rather than letting everyone win', () => {
+    assert.throws(() => othersWin(players, 'z'), /z is not one of the players/);
+    assert.throws(() => othersWin(players, ['a', 'z']), /z is not one of the players/);
+  });
 });
