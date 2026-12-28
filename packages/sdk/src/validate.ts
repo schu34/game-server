@@ -15,7 +15,7 @@ export function isIntegerInRange(value: unknown, min: number, max = Number.MAX_S
 }
 
 /** Is this a time limit from a config: a positive integer (in ms), or null for no limit? */
-export function isTimeLimit(value: unknown): value is number | null {
+export function isValidTimeLimit(value: unknown): value is number | null {
   return value === null || isIntegerInRange(value, 1);
 }
 

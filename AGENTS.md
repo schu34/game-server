@@ -140,7 +140,7 @@ weaken a failing test to get there; fix the cause, or say plainly that you could
    for a spectator (`viewer === null`). The default view exposes everything. `activePlayers` is
    public too, so don't leak secrets through it.
 7. **Decide what happens when a player stops responding.** Without a time limit, the game waits for them forever.
-   Take the limit from the config, checked with `isTimeLimit`.
+   Take the limit from the config, checked with `isValidTimeLimit`.
    - With `defineTurnBasedGame`, use `turnTimer`, and add `TimedState` to your state (see `games/tic-tac-toe`).
    - With `defineSimultaneousGame`, use `timeLimitMs`.
    - With `defineGame`, use `phaseTimer`, also with `TimedState`: it restarts the clock when `phase` changes.
