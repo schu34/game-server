@@ -14,7 +14,17 @@
  * Nobody's view contains the deck or the seed, and card backs are `null`. See `view`.
  */
 import { produce } from 'immer';
-import { defineTurnBasedGame, err, isIntegerInRange, ok, type Outcome, type PlayerId, type Result } from '@gs/sdk';
+import {
+  defineTurnBasedGame,
+  err,
+  fieldsOf,
+  isIntegerInRange,
+  ok,
+  parseOptions,
+  type Outcome,
+  type PlayerId,
+  type Result,
+} from '@gs/sdk';
 import { seededRandom } from '@gs/sdk/random';
 
 /** Rank then suit, e.g. "AS", "TD", "7H". */
@@ -190,7 +200,9 @@ export const blackjack = defineTurnBasedGame<BlackjackState, BlackjackMove, Conf
   maxPlayers: 6, // one deck is always enough: six busts and a dealer can't use all 52 cards
 
   parseConfig(input): Result<Config> {
-    const { hands = 5 } = (input ?? {}) as { hands?: unknown };
+    const options = parseOptions(input, { hands: 5 });
+    if (!options.ok) return options;
+    const { hands } = options.value;
     if (!isIntegerInRange(hands, 1, MAX_HANDS)) {
       return err(`hands must be an integer from 1 to ${MAX_HANDS}`);
     }
@@ -213,7 +225,7 @@ export const blackjack = defineTurnBasedGame<BlackjackState, BlackjackMove, Conf
   },
 
   parseMove(input): Result<BlackjackMove> {
-    const action = (input as { action?: unknown } | null)?.action;
+    const { action } = fieldsOf(input);
     if (action !== 'hit' && action !== 'stand') return err('Move must be { "action": "hit" } or { "action": "stand" }');
     return ok({ action });
   },

@@ -10,8 +10,10 @@ import { produce } from 'immer';
 import {
   defineSimultaneousGame,
   err,
+  fieldsOf,
   isIntegerInRange,
   ok,
+  parseOptions,
   type Outcome,
   type PlayerId,
   type Result,
@@ -45,7 +47,9 @@ export type TwoThirdsState = SimultaneousState<TwoThirdsGame, number>;
 export const MAX_ROUNDS = 20;
 
 function parseConfig(input: unknown): Result<Config> {
-  const { rounds = 3, roundTimeMs = null } = (input ?? {}) as { rounds?: unknown; roundTimeMs?: unknown };
+  const options = parseOptions(input, { rounds: 3, roundTimeMs: null });
+  if (!options.ok) return options;
+  const { rounds, roundTimeMs } = options.value;
   if (!isIntegerInRange(rounds, 1, MAX_ROUNDS)) {
     return err(`rounds must be an integer from 1 to ${MAX_ROUNDS}`);
   }
@@ -90,7 +94,7 @@ export const twoThirds = defineSimultaneousGame<TwoThirdsGame, number, Config>({
   }),
 
   parseDecision(input): Result<number> {
-    const guess = (input as { guess?: unknown } | null)?.guess;
+    const { guess } = fieldsOf(input);
     return isIntegerInRange(guess, 0, 100) ? ok(guess) : err('Move must be { "guess": 0-100 }');
   },
 

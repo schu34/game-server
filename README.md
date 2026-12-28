@@ -70,6 +70,9 @@ Register the game in `apps/dev-server/src/app.ts`.
 
 Helpers for writing and testing games:
 
+- `fieldsOf(input)` from `@gs/sdk` gives the fields of an untrusted move, as `unknown`
+- `parseOptions(input, defaults)` from `@gs/sdk` does the same for a config: it fills in the options that were left out,
+  and rejects any that aren't in `defaults`
 - `isIntegerInRange(value, min, max?)` from `@gs/sdk` checks an untrusted number, and narrows its type
 - `seededRandom(seed, ...scope)` from `@gs/sdk/random` rolls and shuffles, always the same way for the same seed and scope
 - `startGame`, `playMove` and `unwrap` from `@gs/sdk/testing` run a game in a test as the server would
