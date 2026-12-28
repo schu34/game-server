@@ -113,7 +113,7 @@ export class GameServer {
 }
 
 /** Reads and streams one game's public view. */
-export class Spectator<TState extends Json = Json> {
+export class Spectator<TState extends Json = Json, TMove extends Json = Json> {
   readonly baseUrl: string;
   readonly gameId: string;
   /** Sent with every request. Undefined for spectators. */
@@ -126,9 +126,9 @@ export class Spectator<TState extends Json = Json> {
   }
 
   /** The game now. With `since`, returns null if nothing changed after that version. */
-  async get(options: { since?: number } = {}): Promise<GameView<TState> | null> {
+  async get(options: { since?: number } = {}): Promise<GameView<TState, TMove> | null> {
     const query = options.since === undefined ? '' : `?since=${options.since}`;
-    const result = await this.request<GameView<TState> | { unchanged: true }>('GET', `${this.path}${query}`);
+    const result = await this.request<GameView<TState, TMove> | { unchanged: true }>('GET', `${this.path}${query}`);
     return 'unchanged' in result ? null : result;
   }
 
@@ -139,7 +139,10 @@ export class Spectator<TState extends Json = Json> {
    *
    * Resolves once connected; rejects if the first connection fails (say, the game doesn't exist).
    */
-  async subscribe(onState: (game: GameView<TState>) => void, options: SubscribeOptions = {}): Promise<Subscription> {
+  async subscribe(
+    onState: (game: GameView<TState, TMove>) => void,
+    options: SubscribeOptions = {},
+  ): Promise<Subscription> {
     const { retryMs = 1000, idleTimeoutMs = 45_000 } = options;
     let closed = false;
     let lastVersion = -1;
@@ -157,7 +160,7 @@ export class Spectator<TState extends Json = Json> {
       clearTimeout(idleTimer);
       controller.abort();
     };
-    const deliver = (game: GameView<TState>) => {
+    const deliver = (game: GameView<TState, TMove>) => {
       if (closed || game.version <= lastVersion) return;
       lastVersion = game.version;
       onState(game);
@@ -187,7 +190,7 @@ export class Spectator<TState extends Json = Json> {
         try {
           if (reconnected && !closed) reportReconnect();
           await readEvents(stream, resetIdleTimer, (event) => {
-            if (event.event === 'state') deliver(JSON.parse(event.data) as GameView<TState>);
+            if (event.event === 'state') deliver(JSON.parse(event.data) as GameView<TState, TMove>);
           });
           if (closed) return;
           options.onError?.(new Error('Stream ended'));
@@ -237,7 +240,7 @@ export class Spectator<TState extends Json = Json> {
 }
 
 /** One player's seat in one game. Reads and streams that player's own view. */
-export class PlayerSession<TState extends Json = Json, TMove extends Json = Json> extends Spectator<TState> {
+export class PlayerSession<TState extends Json = Json, TMove extends Json = Json> extends Spectator<TState, TMove> {
   readonly playerId: PlayerId;
 
   constructor(baseUrl: string, gameId: string, seat: Seat) {
@@ -251,7 +254,7 @@ export class PlayerSession<TState extends Json = Json, TMove extends Json = Json
   }
 
   /** Start the game before it is full (once it has enough players). */
-  async start(): Promise<GameView<TState>> {
+  async start(): Promise<GameView<TState, TMove>> {
     return this.request('POST', `${this.path}/start`, {});
   }
 
@@ -259,7 +262,7 @@ export class PlayerSession<TState extends Json = Json, TMove extends Json = Json
    * `expectedPhase` is the `phase` of the view the player chose this move from, not of a newer one you may have
    * received since. The server rejects the move (409) if the game has moved on.
    */
-  async move(move: TMove, expectedPhase: number): Promise<GameView<TState>> {
+  async move(move: TMove, expectedPhase: number): Promise<GameView<TState, TMove>> {
     return this.request('POST', `${this.path}/moves`, { move, expectedPhase });
   }
 }

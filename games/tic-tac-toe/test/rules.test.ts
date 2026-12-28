@@ -43,6 +43,16 @@ describe('tic-tac-toe rules', () => {
     assert.deepEqual(ticTacToe.parseMove({ cell: 0 }, play([4]), 'p1'), notYourTurn());
   });
 
+  it('lists the empty cells as legal moves, only for the player whose turn it is', () => {
+    const state = play([4, 0, 8]);
+    assert.deepEqual(
+      ticTacToe.legalMoves!(state, 'p2'),
+      [1, 2, 3, 5, 6, 7].map((cell) => ({ cell })),
+    );
+    assert.deepEqual(ticTacToe.legalMoves!(state, 'p1'), []);
+    assert.deepEqual(ticTacToe.legalMoves!(play([0, 3, 1, 4, 2]), 'p2'), []); // p1 has won
+  });
+
   it('has no turn limit unless configured', () => {
     assert.deepEqual(ticTacToe.parseConfig(undefined), { ok: true, value: { turnTimeMs: null } });
     assert.deepEqual(ticTacToe.parseConfig({ turnTimeMs: 10_000 }), { ok: true, value: { turnTimeMs: 10_000 } });

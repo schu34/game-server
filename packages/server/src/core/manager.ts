@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { EventEmitter } from 'node:events';
-import { ErrorCode, type Failure, type GameView, type JoinResponse, type PlayerId } from '@gs/sdk';
+import { ErrorCode, type Failure, type GameView, type JoinResponse, type Json, type PlayerId } from '@gs/sdk';
 import { findPlayerByKey, issueKey } from './auth.ts';
 import { GameError } from './errors.ts';
 import { assertJson } from './json.ts';
@@ -413,7 +413,26 @@ export class GameManager {
       now: this.#now().getTime(),
       phase: phaseOf(definition, record),
       state: definition.view ? definition.view(state, viewer) : state,
+      ...(viewer === null ? {} : this.#legalMoves(definition, record, viewer)),
     };
+  }
+
+  /**
+   * What a player can do now, for their own view only. The game can be played without the list, so if the game fails
+   * to make one, log it and leave it out: the move that led here may be saved already.
+   */
+  #legalMoves(definition: AnyGameDefinition, record: StartedRecord, player: PlayerId): { legalMoves?: Json[] } {
+    if (!definition.legalMoves) return {};
+    if (record.status !== 'active') return { legalMoves: [] };
+    try {
+      const moves: unknown = definition.legalMoves(record.state, player);
+      if (!Array.isArray(moves)) throw new TypeError(`${record.type}.legalMoves did not return an array`);
+      assertJson(moves, `$legalMoves(${record.type}.legalMoves)`);
+      return { legalMoves: moves as Json[] };
+    } catch (err) {
+      this.#log.error({ err, gameId: record.id, player }, 'legalMoves failed');
+      return {};
+    }
   }
 
   async #load(gameId: string): Promise<Loaded> {

@@ -36,7 +36,7 @@ export type TurnBasedGameDefinition<TState extends Json, TMove extends Json, TCo
   turnTimer?: [TState] extends [TimedState] ? TurnTimer<TState> : never;
 };
 
-/** `parseMove` is only called for the player whose turn it is. */
+/** `parseMove` and `legalMoves` are only called for the player whose turn it is. */
 export function defineTurnBasedGame<TState extends Json, TMove extends Json = Json, TConfig extends Json = Json>(
   spec: TurnBasedGameDefinition<TState, TMove, TConfig>,
 ): GameDefinition<TState, TMove, TConfig> {
@@ -51,6 +51,10 @@ export function defineTurnBasedGame<TState extends Json, TMove extends Json = Js
     parseMove: (input, state, player) =>
       activePlayers(state).includes(player) ? spec.parseMove(input, state, player) : notYourTurn(),
   };
+  if (spec.legalMoves) {
+    definition.legalMoves = (state, player) =>
+      activePlayers(state).includes(player) ? spec.legalMoves!(state, player) : [];
+  }
   if (!turnTimer) return definition;
   const timer: TurnTimer<TState> = turnTimer;
   return withPhaseTimer(definition, {
