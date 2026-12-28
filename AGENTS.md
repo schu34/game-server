@@ -107,6 +107,7 @@ weaken a failing test to get there; fix the cause, or say plainly that you could
    Run `pnpm install` so the workspace link exists.
 2. **Pick the shape.**
    - Players take turns → `defineTurnBasedGame` (see `games/tic-tac-toe`). It rejects moves out of turn.
+     Pass the turn with `nextPlayer`; if the order matters, keep it in state as an array.
    - Some moves are allowed out of turn (resigning, draw offers) → `defineGame`. The server doesn't check
      turns, so `parseMove` must: return `notYourTurn()` for every move the player can't make now, define
      `phase`, and test each kind of move from a player whose turn it isn't.

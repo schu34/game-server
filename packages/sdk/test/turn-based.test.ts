@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 import {
   defineTurnBasedGame,
   err,
+  nextPlayer,
   noConfig,
   notYourTurn,
   ok,
@@ -136,5 +137,38 @@ describe('defineTurnBasedGame with a turnTimer', () => {
   it('has no deadline without a turnTimer', () => {
     assert.equal(game.deadline, undefined);
     assert.equal(game.onDeadline, undefined);
+  });
+});
+
+describe('nextPlayer', () => {
+  const order = ['a', 'b', 'c', 'd'];
+
+  it('goes round the table and back to the start', () => {
+    assert.equal(nextPlayer(order, 'a'), 'b');
+    assert.equal(nextPlayer(order, 'd'), 'a');
+  });
+
+  it("skips players who can't play, whether or not the player before them can", () => {
+    assert.equal(
+      nextPlayer(order, 'a', (p) => p === 'a' || p === 'd'),
+      'd',
+    );
+    assert.equal(
+      nextPlayer(order, 'c', (p) => p === 'b'),
+      'b',
+    );
+  });
+
+  it('gives the turn back to a player when nobody else can play', () => {
+    assert.equal(
+      nextPlayer(order, 'b', (p) => p === 'b'),
+      'b',
+    );
+    assert.equal(nextPlayer(['a'], 'a'), 'a');
+  });
+
+  it('throws if nobody can play, or the player is not in the order', () => {
+    assert.throws(() => nextPlayer(order, 'a', () => false), /No player can take the next turn/);
+    assert.throws(() => nextPlayer(order, 'z'), /not in the turn order/);
   });
 });

@@ -99,3 +99,20 @@ function withTurnTimer<TState extends Json, TMove extends Json, TConfig extends 
     },
   };
 }
+
+/**
+ * Who plays after `player`, going round `order` and back to the start. `order` has each player once, and keeps
+ * those who are out: `canPlay` skips players who can't take a turn. If nobody else can play, it's `player` again; if `player` can't either, that's a bug in the
+ * game, so it throws.
+ */
+export function nextPlayer(
+  order: readonly PlayerId[],
+  player: PlayerId,
+  canPlay: (player: PlayerId) => boolean = () => true,
+): PlayerId {
+  const index = order.indexOf(player);
+  if (index === -1) throw new Error(`Player ${player} is not in the turn order`);
+  const next = [...order.slice(index + 1), ...order.slice(0, index + 1)].find((candidate) => canPlay(candidate));
+  if (next === undefined) throw new Error('No player can take the next turn');
+  return next;
+}
