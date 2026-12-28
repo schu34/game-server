@@ -76,6 +76,7 @@ Helpers for writing and testing games:
 - `isIntegerInRange(value, min, max?)` from `@gs/sdk` checks an untrusted number, and narrows its type
 - `isValidTimeLimit(value)` from `@gs/sdk` checks a time limit in a config: a positive integer (ms), or null for none
 - `nextPlayer(order, player, canPlay?)` from `@gs/sdk` says whose turn is next, skipping players who can't play
+- `othersWin(players, losers)` from `@gs/sdk` is the outcome when players lose by running out of time, resigning and so on
 - `seededRandom(seed, ...scope)` from `@gs/sdk/random` rolls and shuffles, always the same way for the same seed and scope
 - `startGame`, `playMove` and `unwrap` from `@gs/sdk/testing` run a game in a test much as the server would, but
   don't check that states are JSON or that a deadline has passed.

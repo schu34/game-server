@@ -237,6 +237,7 @@ export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];
 
 export type ErrorResponse = { error: { code: ErrorCode; message: string } };
 
+export * from './outcome.ts';
 export type { PhaseTimer, TimedState } from './phase-timer.ts';
 export * from './simultaneous.ts';
 export * from './turn-based.ts';

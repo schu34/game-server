@@ -7,6 +7,7 @@ import {
   isValidTimeLimit,
   nextPlayer,
   ok,
+  othersWin,
   parseOptions,
   type Outcome,
   type PlayerId,
@@ -59,7 +60,8 @@ function parseConfig(input: unknown): Result<TicTacToeConfig> {
 }
 
 function outcome(state: TicTacToeState): Outcome | null {
-  if (state.timedOut !== null) return { winners: [opponentOf(state, state.timedOut)] };
+  const lostOnTime = othersWin(Object.keys(state.marks), state.timedOut);
+  if (lostOnTime) return lostOnTime;
   const mark = winningMark(state.board);
   if (mark) {
     const winner = Object.keys(state.marks).find((player) => state.marks[player] === mark)!;
