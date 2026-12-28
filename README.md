@@ -83,6 +83,18 @@ Most games with a turn order can use this helper (`packages/sdk/src/turn-based.t
 Write `turn(state)`, which says whose turn it is, instead of `activePlayers`. Everyone else's moves are rejected, so
 `parseMove` is only called for the player whose turn it is.
 
+To limit how long each move may take, add `TimedState` to your state type, start with `turnEndsAt: null` in `setup`,
+and say what running out of time means:
+
+```ts
+turnTimer: {
+  limitMs: (state) => state.turnTimeMs, // null for no limit
+  onTimeout: (state, player) => ({ ...state, timedOut: player }),
+},
+```
+
+The helper sets `turnEndsAt` after every move, even one that keeps the turn, and clears it when the game ends.
+
 If some moves are allowed out of turn, such as resigning or answering a draw offer, use `defineGame` and check in
 `parseMove`:
 
@@ -147,8 +159,10 @@ the source of truth.** In-process timers only make the server act on it promptly
 Clients see the current deadline as `GameView.deadline`, in the server's time. For a countdown, don't compare it with
 the client's own clock, which may be wrong: a started view also has `now`, the server's time when it was made, so
 `deadline - now` is the time left when the view arrives (less the network delay).
-With `defineSimultaneousGame`, set `timeLimitMs(state)` instead: when it expires the round resolves with
-whatever was submitted, and `resolve`'s `missing` lists who didn't decide, so each game sets its own policy.
+
+The helpers do this for you. With `defineTurnBasedGame`, use `turnTimer` (above). With `defineSimultaneousGame`, set
+`timeLimitMs(state)`: when it expires the round resolves with whatever was submitted, and `resolve`'s `missing` lists
+who didn't decide, so each game sets its own policy.
 
 ## HTTP API
 

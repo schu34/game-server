@@ -1,6 +1,16 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { defineTurnBasedGame, err, noConfig, notYourTurn, ok, type PlayerId } from '../src/index.ts';
+import {
+  defineTurnBasedGame,
+  err,
+  noConfig,
+  notYourTurn,
+  ok,
+  type PlayerId,
+  type TimedState,
+  type TurnBasedGameDefinition,
+} from '../src/index.ts';
+import { playMove, startGame } from '../src/testing.ts';
 
 type State = { turn: PlayerId | null; over: boolean };
 
@@ -33,5 +43,98 @@ describe('defineTurnBasedGame', () => {
       assert.deepEqual(game.activePlayers(state), []);
       assert.deepEqual(game.parseMove('go', state, 'a'), notYourTurn());
     }
+  });
+});
+
+type TimedGame = TimedState & { turn: PlayerId; moves: number; skipped: PlayerId[] };
+
+/** Players a and b alternate, except that 'again' keeps the turn. It ends after three moves or skipped turns. */
+const timedGame = (limitMs: (state: TimedGame) => number | null) => {
+  const other = (player: PlayerId) => (player === 'a' ? 'b' : 'a');
+  return defineTurnBasedGame<TimedGame, 'go' | 'again'>({
+    type: 'timed-turns',
+    minPlayers: 2,
+    maxPlayers: 2,
+    parseConfig: noConfig,
+    setup: () => ({ turn: 'a', moves: 0, skipped: [], turnEndsAt: null }),
+    turn: (state) => state.turn,
+    parseMove: (input) => (input === 'go' || input === 'again' ? ok(input) : err('Move must be "go" or "again"')),
+    applyMove: (state, move, player) =>
+      state.moves === 1 && move === 'again'
+        ? err('not twice')
+        : ok({ ...state, moves: state.moves + 1, turn: move === 'go' ? other(player) : player }),
+    outcome: (state) => (state.moves + state.skipped.length >= 3 ? { draw: true } : null),
+    turnTimer: {
+      limitMs,
+      onTimeout: (state, player) => ({ ...state, turn: other(player), skipped: [...state.skipped, player] }),
+    },
+  });
+};
+
+describe('defineTurnBasedGame with a turnTimer', () => {
+  it('gives every move the full time, even one that keeps the turn', () => {
+    const timed = timedGame(() => 100);
+    let state = startGame(timed, ['a', 'b'], undefined, { now: 1000 });
+    assert.equal(timed.deadline!(state), 1100);
+    state = playMove(timed, state, 'a', 'again', 1050);
+    assert.equal(timed.deadline!(state), 1150);
+    state = playMove(timed, state, 'a', 'go', 1060);
+    assert.equal(timed.deadline!(state), 1160);
+  });
+
+  it('tells the game who ran out of time, then times the next turn from when that was handled', () => {
+    const timed = timedGame(() => 100);
+    let state = startGame(timed, ['a', 'b']);
+    state = timed.onDeadline!(state, { now: 500 }); // late, as after a restart
+    assert.deepEqual(state.skipped, ['a']);
+    assert.equal(timed.deadline!(state), 600);
+    state = timed.onDeadline!(state, { now: 600 });
+    assert.deepEqual(state.skipped, ['a', 'b']);
+  });
+
+  it('stops the clock when a move or a timeout ends the game', () => {
+    const timed = timedGame(() => 100);
+    const last = { ...startGame(timed, ['a', 'b']), moves: 2 };
+    assert.equal(timed.deadline!(playMove(timed, last, 'a', 'go')), null);
+    assert.equal(timed.deadline!(timed.onDeadline!(last, { now: 100 })), null);
+  });
+
+  it('asks for the limit each turn, and null means no limit', () => {
+    const timed = timedGame((state) => (state.turn === 'a' ? null : 50));
+    const state = startGame(timed, ['a', 'b']);
+    assert.equal(timed.deadline!(state), null);
+    assert.equal(timed.deadline!(playMove(timed, state, 'a', 'go', 10)), 60);
+  });
+
+  it("passes on the game's own errors from applyMove", () => {
+    const timed = timedGame(() => 100);
+    const state = { ...startGame(timed, ['a', 'b']), moves: 1 };
+    assert.deepEqual(timed.applyMove(state, 'again', 'a', { now: 0 }), err('not twice'));
+  });
+
+  it('refuses a deadline or onDeadline as well as a turnTimer', () => {
+    const { deadline: _, onDeadline: __, ...untimed } = timedGame(() => null);
+    for (const extra of [{ deadline: () => null }, { onDeadline: (state: TimedGame) => state }]) {
+      const define = () =>
+        defineTurnBasedGame<TimedGame>({
+          ...untimed,
+          ...extra,
+          turn: (state) => state.turn,
+          turnTimer: { limitMs: () => 100, onTimeout: (state) => state },
+        });
+      assert.throws(define, /timed-turns: a timer replaces deadline and onDeadline/, Object.keys(extra)[0]);
+    }
+  });
+
+  it('only allows a turnTimer if every kind of state has turnEndsAt', () => {
+    type Mixed = (TimedState & { kind: 'timed' }) | { kind: 'untimed' };
+    // @ts-expect-error: the timer would be called with states it can't set the end of the turn on
+    const timer: TurnBasedGameDefinition<Mixed, 'go'>['turnTimer'] = { limitMs: () => 1, onTimeout: (state) => state };
+    assert.ok(timer); // the check is the type error above
+  });
+
+  it('has no deadline without a turnTimer', () => {
+    assert.equal(game.deadline, undefined);
+    assert.equal(game.onDeadline, undefined);
   });
 });

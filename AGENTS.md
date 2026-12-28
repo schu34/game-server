@@ -136,9 +136,10 @@ weaken a failing test to get there; fix the cause, or say plainly that you could
    picks, pending decisions), implement `view(state, viewer)` and test it for another player _and_
    for a spectator (`viewer === null`). The default view exposes everything. `activePlayers` is
    public too, so don't leak secrets through it.
-7. **Time limits** use `deadline` and `onDeadline` together (the registry rejects one without the
-   other). With `defineSimultaneousGame`, use `timeLimitMs` instead. `onDeadline` must move the
-   deadline forward or clear it.
+7. **Decide what happens when a player stops responding.** Without a time limit, the game waits for them forever.
+   With `defineTurnBasedGame`, use `turnTimer`, and add `TimedState` to your state (see `games/tic-tac-toe`). With
+   `defineSimultaneousGame`, use `timeLimitMs`. With `defineGame`, write `deadline` and `onDeadline` together (the
+   registry rejects one without the other); `onDeadline` must move the deadline forward or clear it.
 8. **Use `type` aliases, not `interface`,** for state and config, so TypeScript can check them
    against `Json`.
 9. **Test the rules directly** in `test/rules.test.ts`: `startGame` and `playMove` from
