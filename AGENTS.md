@@ -111,6 +111,8 @@ weaken a failing test to get there; fix the cause, or say plainly that you could
    - Some moves are allowed out of turn (resigning, draw offers) → `defineGame`. The server doesn't check
      turns, so `parseMove` must: return `notYourTurn()` for every move the player can't make now, define
      `phase`, and test each kind of move from a player whose turn it isn't.
+   - Some of each (place your ships together, then take turns to fire) → `defineGame`, with a `phase` that stays the
+     same until everyone deciding together has decided.
    - Everyone decides, then the round resolves → `defineSimultaneousGame` (see `games/two-thirds`).
      Don't hand-roll pending decisions; the helper already hides them, tracks who it's waiting on and sets
      `phase`. Leave `phase` out of a `defineGame` game unless several players can act at once, or out of turn.
@@ -139,8 +141,8 @@ weaken a failing test to get there; fix the cause, or say plainly that you could
    public too, so don't leak secrets through it.
 7. **Decide what happens when a player stops responding.** Without a time limit, the game waits for them forever.
    With `defineTurnBasedGame`, use `turnTimer`, and add `TimedState` to your state (see `games/tic-tac-toe`). With
-   `defineSimultaneousGame`, use `timeLimitMs`. With `defineGame`, write `deadline` and `onDeadline` together (the
-   registry rejects one without the other); `onDeadline` must move the deadline forward or clear it.
+   `defineSimultaneousGame`, use `timeLimitMs`. With `defineGame`, use `phaseTimer`, also with `TimedState`: it restarts
+   the clock when `phase` changes. Write `deadline` and `onDeadline` yourself only if none of these fit.
 8. **Use `type` aliases, not `interface`,** for state and config, so TypeScript can check them
    against `Json`.
 9. **Test the rules directly** in `test/rules.test.ts`: `startGame` and `playMove` from

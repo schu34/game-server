@@ -9,6 +9,8 @@
  * check them against `Json`.
  */
 
+import { withPhaseTimer, type PhaseTimer, type TimedState } from './phase-timer.ts';
+
 /** Any JSON value. Read-only, so code that handles a value of unknown shape can't change it by accident. */
 export type Json = null | boolean | number | string | readonly Json[] | JsonObject;
 export type JsonObject = { readonly [key: string]: Json };
@@ -145,11 +147,26 @@ export interface GameDefinition<TState extends Json = Json, TMove extends Json =
   view?(state: TState, viewer: PlayerId | null): Json;
 }
 
-/** Identity helper that gives you type inference when defining a game. */
+export type GameSpec<TState extends Json, TMove extends Json, TConfig extends Json = Json> = GameDefinition<
+  TState,
+  TMove,
+  TConfig
+> & {
+  /**
+   * Limits the time for each phase. The clock starts again when `phase` changes, so a move that doesn't change it
+   * (one of several players deciding, or a draw offer) leaves the time running. Without `phase`, every move starts it.
+   * The state must include `turnEndsAt` (see `TimedState`). It replaces `deadline` and `onDeadline`:
+   * defining either of those too throws an error.
+   */
+  phaseTimer?: [TState] extends [TimedState] ? PhaseTimer<TState> : never;
+};
+
+/** Defines a game from its rules: everything in `GameDefinition`, and optionally a `phaseTimer`. */
 export function defineGame<TState extends Json, TMove extends Json = Json, TConfig extends Json = Json>(
-  definition: GameDefinition<TState, TMove, TConfig>,
+  spec: GameSpec<TState, TMove, TConfig>,
 ): GameDefinition<TState, TMove, TConfig> {
-  return definition;
+  const { phaseTimer, ...definition } = spec;
+  return phaseTimer ? withPhaseTimer(definition, phaseTimer) : definition;
 }
 
 // ---------------------------------------------------------------------------
@@ -220,6 +237,7 @@ export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];
 
 export type ErrorResponse = { error: { code: ErrorCode; message: string } };
 
+export type { PhaseTimer, TimedState } from './phase-timer.ts';
 export * from './simultaneous.ts';
 export * from './turn-based.ts';
 export * from './validate.ts';
