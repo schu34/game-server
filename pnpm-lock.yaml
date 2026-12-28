@@ -187,6 +187,9 @@ importers:
 
   apps/dev-server:
     dependencies:
+      '@gs/game-battleship':
+        specifier: workspace:*
+        version: link:../../games/battleship
       '@gs/game-blackjack':
         specifier: workspace:*
         version: link:../../games/blackjack
@@ -261,6 +264,12 @@ importers:
       vite:
         specifier: 8.3.5
         version: 8.3.5(@types/node@24.19.2)
+
+  games/battleship:
+    dependencies:
+      '@gs/sdk':
+        specifier: workspace:*
+        version: link:../../packages/sdk
 
   games/blackjack:
     dependencies:

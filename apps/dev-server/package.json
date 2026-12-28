@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
+    "@gs/game-battleship": "workspace:*",
     "@gs/game-blackjack": "workspace:*",
     "@gs/game-connect-four": "workspace:*",
     "@gs/game-liars-dice": "workspace:*",
