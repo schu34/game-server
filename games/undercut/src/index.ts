@@ -19,8 +19,10 @@ import { produce } from 'immer';
 import {
   defineSimultaneousGame,
   err,
+  fieldsOf,
   isIntegerInRange,
   ok,
+  parseOptions,
   type Outcome,
   type PlayerId,
   type Result,
@@ -86,7 +88,9 @@ const totalRounds = (game: UndercutGame) => game.cycles * ROUNDS_PER_CYCLE;
 const playing = (game: UndercutGame) => Object.keys(game.seats).filter((p) => game.seats[p]!.status === 'playing');
 
 function parseConfig(input: unknown): Result<Config> {
-  const { cycles = 3, decisionTimeMs = null } = (input ?? {}) as { cycles?: unknown; decisionTimeMs?: unknown };
+  const options = parseOptions(input, { cycles: 3, decisionTimeMs: null });
+  if (!options.ok) return options;
+  const { cycles, decisionTimeMs } = options.value;
   if (!isIntegerInRange(cycles, 1, MAX_CYCLES)) {
     return err(`cycles must be an integer from 1 to ${MAX_CYCLES}`);
   }
@@ -225,7 +229,7 @@ export const undercut = defineSimultaneousGame<UndercutGame, Decision, Config>({
   parseDecision(input, game, player): Result<Decision> {
     const seat = game.seats[player]!;
     if (game.step === 'pick') {
-      const pick = (input as { pick?: unknown } | null)?.pick;
+      const { pick } = fieldsOf(input);
       if (!Array.isArray(pick) || pick.length !== 2 || !pick.every((c) => Number.isInteger(c))) {
         return err('Pick two cards: { "pick": [a, b] }');
       }
@@ -236,7 +240,7 @@ export const undercut = defineSimultaneousGame<UndercutGame, Decision, Config>({
       return ok({ pick: [Math.min(a, b), Math.max(a, b)] });
     }
 
-    const card = (input as { play?: unknown } | null)?.play;
+    const { play: card } = fieldsOf(input);
     const pair = game.pairs[player]!;
     if (!isIntegerInRange(card, 1) || !pair.includes(card)) {
       return err(`Play one of your revealed cards: { "play": ${pair[0]} } or { "play": ${pair[1]} }`);

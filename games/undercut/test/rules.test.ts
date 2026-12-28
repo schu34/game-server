@@ -48,7 +48,14 @@ describe('undercut rules', () => {
 
   it('validates config', () => {
     assert.deepEqual(unwrap(undercut.parseConfig!(undefined)), { cycles: 3, decisionTimeMs: null });
-    for (const bad of [{ cycles: 0 }, { cycles: 6 }, { cycles: 1.5 }, { decisionTimeMs: 0 }, { decisionTimeMs: '5' }]) {
+    for (const bad of [
+      { cycles: 0 },
+      { cycles: 6 },
+      { cycles: 1.5 },
+      { cycle: 3 },
+      { decisionTimeMs: 0 },
+      { decisionTimeMs: '5' },
+    ]) {
       assert.equal(undercut.parseConfig!(bad).ok, false, JSON.stringify(bad));
     }
   });

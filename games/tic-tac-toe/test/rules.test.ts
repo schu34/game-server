@@ -49,6 +49,7 @@ describe('tic-tac-toe rules', () => {
     for (const turnTimeMs of [0, -1, 1.5, '10', 1e300]) {
       assert.equal(ticTacToe.parseConfig({ turnTimeMs }).ok, false, `accepted ${turnTimeMs}`);
     }
+    assert.equal(ticTacToe.parseConfig({ turnTime: 5 }).ok, false); // a misspelled option
     assert.equal(ticTacToe.deadline!(play([0, 1])), null);
   });
 

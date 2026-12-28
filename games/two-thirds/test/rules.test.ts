@@ -36,6 +36,7 @@ describe('two-thirds rules', () => {
     assert.equal(twoThirds.parseConfig!({ rounds: 0 }).ok, false);
     assert.equal(twoThirds.parseConfig!({ rounds: 21 }).ok, false);
     assert.equal(twoThirds.parseConfig!({ roundTimeMs: -5 }).ok, false);
+    assert.equal(twoThirds.parseConfig!({ round: 3 }).ok, false); // a misspelled option
     assert.deepEqual(unwrap(twoThirds.parseConfig!(undefined)), { rounds: 3, roundTimeMs: null });
   });
 
