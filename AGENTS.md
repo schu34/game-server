@@ -135,7 +135,7 @@ weaken a failing test to get there; fix the cause, or say plainly that you could
    typed move. Return only the fields the move needs, never `input` itself: the parsed move is saved with the game. Annotate the return type of every parse function, `parseConfig` included,
    even when it's written inline (`parseMove(input, state): Result<Move>`). Without it, a mistyped
    field is reported on the function's first line or where it's passed to `defineGame`, not at the
-   `return`. If a player's options are few enough to list, implement `legalMoves` too, so that
+   `return`. If a player's options are few enough to list, implement `legalMoves` too (see `games/connect-four`), so that
    clients needn't know the rules. `startGame` and `playMove` then check in your tests that `parseMove`
    accepts every move listed; they can't tell if one is missing. (`defineSimultaneousGame` doesn't have it.)
 5. **Declare config honestly.** Implement `parseConfig` with `parseOptions`, which fills in your defaults and rejects
