@@ -155,7 +155,8 @@ export type GameSpec<TState extends Json, TMove extends Json, TConfig extends Js
   /**
    * Limits the time for each phase. The clock starts again when `phase` changes, so a move that doesn't change it
    * (one of several players deciding, or a draw offer) leaves the time running. Without `phase`, every move starts it.
-   * The state must include `turnEndsAt` (see `TimedState`). It replaces `deadline` and `onDeadline`.
+   * The state must include `turnEndsAt` (see `TimedState`). It replaces `deadline` and `onDeadline`:
+   * defining either of those too throws an error.
    */
   phaseTimer?: [TState] extends [TimedState] ? PhaseTimer<TState> : never;
 };

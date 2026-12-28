@@ -27,7 +27,9 @@ export function withPhaseTimer<TState extends Json, TMove extends Json, TConfig 
   game: GameDefinition<TState, TMove, TConfig>,
   timer: PhaseTimer<TState>,
 ): GameDefinition<TState, TMove, TConfig> {
-  if (game.deadline || game.onDeadline) throw new Error(`${game.type}: use either a timer or deadline, not both`);
+  if (game.deadline || game.onDeadline) {
+    throw new Error(`${game.type}: a timer replaces deadline and onDeadline, so don't define those too`);
+  }
 
   // The option's type only allows a timer when the state has `turnEndsAt`.
   // Games saved before the game had a timer don't have it, so their current phase has no limit.

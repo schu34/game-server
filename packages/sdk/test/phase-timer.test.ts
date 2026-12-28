@@ -97,8 +97,8 @@ describe('defineGame with a phaseTimer', () => {
   it('refuses a deadline as well, and adds none without a timer', () => {
     const timer = { deadline: () => null, onDeadline: (state: State) => state };
     const { onDeadline } = timer;
-    assert.throws(() => defineGame({ ...spec, ...timer }), /either a timer or deadline/);
-    assert.throws(() => defineGame({ ...spec, onDeadline }), /either a timer or deadline/);
+    assert.throws(() => defineGame({ ...spec, ...timer }), /a timer replaces deadline and onDeadline/);
+    assert.throws(() => defineGame({ ...spec, onDeadline }), /a timer replaces deadline and onDeadline/);
     const { phaseTimer: _, ...untimed } = spec;
     assert.equal(defineGame<State, 'ready', null>(untimed).deadline, undefined);
   });
