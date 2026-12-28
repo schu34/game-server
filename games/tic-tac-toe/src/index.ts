@@ -1,3 +1,10 @@
+/**
+ * Tic-tac-toe for two players, on a 3 by 3 board. The first to join plays X and goes first.
+ *
+ * - A move is `{ "cell": 0-8 }`, counted along the rows from the top left. The cell must be empty.
+ * - Three in a row, column or diagonal wins. A full board without one is a draw.
+ * - With `turnTimeMs` set, running out of time loses the game. By default there is no limit.
+ */
 import { produce } from 'immer';
 import {
   defineTurnBasedGame,
