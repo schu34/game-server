@@ -6,6 +6,7 @@
   "dependencies": {
     "@gs/game-battleship": "workspace:*",
     "@gs/game-blackjack": "workspace:*",
+    "@gs/game-checkers": "workspace:*",
     "@gs/game-connect-four": "workspace:*",
     "@gs/game-liars-dice": "workspace:*",
     "@gs/game-tic-tac-toe": "workspace:*",
