@@ -122,9 +122,10 @@ weaken a failing test to get there; fix the cause, or say plainly that you could
    - No I/O, no `Date.now()`, no `Math.random()`, no module-level mutable state.
    - Time comes in as `now`; store any timestamps you need in state.
    - Randomness comes from `setup`'s `seed`. Keep the seed in state, and use `seededRandom(state.seed, …scope)`
-     from `@gs/sdk/random` for every roll and shuffle, with a different scope each time (such as the round
-     number); there is no other RNG state to keep. Don't write your own generator: with a weak one, players can
-     work out hidden cards from the ones they see. The seed is secret, so a game that keeps it needs `view`.
+     from `@gs/sdk/random` for every roll and shuffle; there is no other RNG state to keep. Each scope must be unique
+     within a game (such as the round number and, if each player rolls, the player), or the results repeat. Don't write
+     your own generator: with a weak one, players can work out hidden cards from the ones they see. The seed is secret,
+     so a game that keeps it needs `view`.
    - Never mutate the state you were given; return a new one. For nested updates, use Immer's
      `produce`, as the existing games do. Add it with `pnpm --filter <package> add --save-exact immer@<version>`,
      pinned like any other dependency. Flat state can keep using spreads.
