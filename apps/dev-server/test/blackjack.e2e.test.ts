@@ -1,25 +1,13 @@
 import assert from 'node:assert/strict';
-import type { AddressInfo } from 'node:net';
-import { after, before, describe, it } from 'node:test';
+import { describe, it } from 'node:test';
 import { MemoryStore, type StartedRecord } from '@gs/server';
 import type { GameView } from '@gs/sdk';
-import { GameServer, type PlayerSession } from '@gs/client';
+import type { PlayerSession } from '@gs/client';
 import { handValue, type BlackjackMove, type BlackjackState, type BlackjackView } from '@gs/game-blackjack';
-import { buildServer } from '../src/app.ts';
+import { useTestServer } from './test-server.ts';
 
 const store = new MemoryStore();
-const { server, manager } = buildServer({ store });
-let base = '';
-
-before(async () => {
-  await new Promise<void>((resolve) => server.listen(0, resolve));
-  base = `http://localhost:${(server.address() as AddressInfo).port}`;
-});
-after(() => {
-  manager.close();
-  server.closeAllConnections();
-  server.close();
-});
+const { connect } = useTestServer({ store });
 
 type View = GameView<BlackjackView>;
 type Player = PlayerSession<BlackjackView, BlackjackMove>;
@@ -46,7 +34,7 @@ function assertNoLeaks(view: View, real: BlackjackState, seed: string) {
 
 describe('blackjack end to end (private hands over HTTP + SSE)', () => {
   it('plays a game in which nobody is ever sent a card they may not see', async () => {
-    const games = new GameServer(base);
+    const games = connect();
     const { id } = await games.create('blackjack', { hands: 8 });
     const ann = await games.join<BlackjackView, BlackjackMove>(id, 'Ann');
     const ben = await games.join<BlackjackView, BlackjackMove>(id, 'Ben');

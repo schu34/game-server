@@ -1,23 +1,12 @@
 import assert from 'node:assert/strict';
-import type { AddressInfo } from 'node:net';
-import { after, before, describe, it } from 'node:test';
+import { describe, it } from 'node:test';
 import type { GameView } from '@gs/sdk';
-import { GameClientError, GameServer, type PlayerSession } from '@gs/client';
+import { GameClientError, type GameServer, type PlayerSession } from '@gs/client';
 import type { TicTacToeMove, TicTacToeState } from '@gs/game-tic-tac-toe';
-import { buildServer } from '../src/app.ts';
 import { moveNow } from './move-now.ts';
+import { useTestServer } from './test-server.ts';
 
-const { server } = buildServer();
-let base = '';
-
-before(async () => {
-  await new Promise<void>((resolve) => server.listen(0, resolve));
-  base = `http://localhost:${(server.address() as AddressInfo).port}`;
-});
-after(() => {
-  server.closeAllConnections();
-  server.close();
-});
+const { server, connect } = useTestServer();
 
 const join = (games: GameServer, gameId: string, name: string): Promise<PlayerSession<TicTacToeState, TicTacToeMove>> =>
   games.join<TicTacToeState, TicTacToeMove>(gameId, name);
@@ -28,7 +17,7 @@ function rejectsWith(promise: Promise<unknown>, status: number) {
 
 describe('tic-tac-toe end to end over HTTP + SSE', () => {
   it('plays a full game; spectators see every state; outsiders are rejected', async (t) => {
-    const games = new GameServer(base);
+    const games = connect();
 
     assert.deepEqual(
       (await games.gameTypes()).map((g) => g.type),
@@ -96,7 +85,7 @@ describe('tic-tac-toe end to end over HTTP + SSE', () => {
     // round timer test in two-thirds.e2e.test.ts.
     t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
     const turnTimeMs = 200;
-    const games = new GameServer(base);
+    const games = connect();
     const game = await games.create('tic-tac-toe', { turnTimeMs });
     const x = await join(games, game.id, 'Xavier');
     const o = await join(games, game.id, 'Olive');
@@ -124,7 +113,7 @@ describe('tic-tac-toe end to end over HTTP + SSE', () => {
   });
 
   it("a player's stream carries their own view and survives dropped connections", async () => {
-    const games = new GameServer(base);
+    const games = connect();
     const game = await games.create('tic-tac-toe');
     const x = await join(games, game.id, 'Xavier');
     await join(games, game.id, 'Olive');
@@ -165,8 +154,9 @@ describe('tic-tac-toe end to end over HTTP + SSE', () => {
   });
 
   it('subscribing to a missing game rejects', async () => {
+    const games = connect();
     await rejectsWith(
-      new GameServer(base).spectate('missing').subscribe(() => {}),
+      games.spectate('missing').subscribe(() => {}),
       404,
     );
   });

@@ -17,7 +17,7 @@ pnpm run typecheck      # tsc, no emit
 pnpm test               # every unit, HTTP and e2e test
 pnpm run lint           # ESLint
 pnpm run format:check   # Prettier; `pnpm run format` fixes it
-pnpm run build          # any package with a build script (none yet)
+pnpm run build          # any package with a build script (the web app)
 ```
 
 After changing a store or `GameStore`, also run the tests against Postgres, or its tests are skipped:
@@ -116,14 +116,16 @@ weaken a failing test to get there; fix the cause, or say plainly that you could
 3. **Keep it pure.** The game contains only functions of their arguments:
    - No I/O, no `Date.now()`, no `Math.random()`, no module-level mutable state.
    - Time comes in as `now`; store any timestamps you need in state.
-   - Randomness comes from `setup`'s `seed`. Keep the RNG state inside the game state so replays are
-     deterministic.
+   - Randomness comes from `setup`'s `seed`. Keep the seed in state, and use `seededRandom(state.seed, …scope)`
+     from `@gs/sdk/random` for every roll and shuffle, with a different scope each time (such as the round
+     number); there is no other RNG state to keep. Don't write your own generator: with a weak one, players can
+     work out hidden cards from the ones they see. The seed is secret, so a game that keeps it needs `view`.
    - Never mutate the state you were given; return a new one. For nested updates, use Immer's
-     `produce`, as both POC games do. Add it with `pnpm --filter <package> add --save-exact immer@<version>`,
+     `produce`, as the existing games do. Add it with `pnpm --filter <package> add --save-exact immer@<version>`,
      pinned like any other dependency. Flat state can keep using spreads.
 4. **Validate in `parseMove` / `parseDecision`,** both shape and legality in the current state (for
-   example, that the cell is empty). They return `err(message)` and never throw. `applyMove` then
-   receives a typed move. Return only the fields the move needs, never `input` itself: the parsed move is
+   example, that the cell is empty). Check numbers with `isIntegerInRange`. They return `err(message)` and
+   never throw. `applyMove` then receives a typed move. Return only the fields the move needs, never `input` itself: the parsed move is
    saved with the game. Annotate the return type of every parse function, `parseConfig` included,
    even when it's written inline (`parseMove(input, state): Result<Move>`). Without it, a mistyped
    field is reported on the function's first line or where it's passed to `defineGame`, not at the
@@ -139,15 +141,16 @@ weaken a failing test to get there; fix the cause, or say plainly that you could
    deadline forward or clear it.
 8. **Use `type` aliases, not `interface`,** for state and config, so TypeScript can check them
    against `Json`.
-9. **Test the rules directly** in `test/rules.test.ts`: call `parseConfig`, `setup`, then
-   `parseMove` and `applyMove` in that order, as the server does. Cover wins, draws, illegal moves,
-   turn order and every branch of `view`. If a player can be left without a legal move (stalemate, a forced
+9. **Test the rules directly** in `test/rules.test.ts`: `startGame` and `playMove` from
+   `@gs/sdk/testing` call the game as the server does, and `unwrap` gets a result's value. Cover
+   wins, draws, illegal moves, turn order and every branch of `view`. If a player can be left without a legal move (stalemate, a forced
    pass), test that too: the server can't tell, and the game would wait for them forever.
    Game tests need only `@gs/sdk` and `node:*`.
 10. **Wire it up** in `apps/dev-server`: add the package to its `package.json` as `workspace:*`, register it in
-    `src/app.ts`, and add an end-to-end test under `apps/dev-server/test/` that plays a game over
-    HTTP with `@gs/client`.
-11. **Document it** with a row in the README layout table.
+    `src/app.ts`, and add its type to the list in `test/e2e.test.ts`. Add an end-to-end test under
+    `apps/dev-server/test/` that plays a game over HTTP with `@gs/client`; `useTestServer` runs the server.
+11. **Document it** with a row in the README layout table, and in the list of games in the README's introduction.
+    A CLI demo (`cli/play.ts` and a `demo:<name>` script) is optional.
 
 ## Commits and PRs
 

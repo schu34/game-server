@@ -1,24 +1,12 @@
 import assert from 'node:assert/strict';
-import type { AddressInfo } from 'node:net';
-import { after, before, describe, it } from 'node:test';
+import { describe, it } from 'node:test';
 import type { GameView, Json, SimultaneousView } from '@gs/sdk';
-import { GameClientError, GameServer, type PlayerSession } from '@gs/client';
+import { GameClientError, type PlayerSession } from '@gs/client';
 import type { Decision, UndercutGame } from '@gs/game-undercut';
-import { buildServer } from '../src/app.ts';
 import { moveNow } from './move-now.ts';
+import { useTestServer } from './test-server.ts';
 
-const { server, manager } = buildServer();
-let base = '';
-
-before(async () => {
-  await new Promise<void>((resolve) => server.listen(0, resolve));
-  base = `http://localhost:${(server.address() as AddressInfo).port}`;
-});
-after(() => {
-  manager.close();
-  server.closeAllConnections();
-  server.close();
-});
+const { connect } = useTestServer();
 
 type View = SimultaneousView<Decision> & { game: UndercutGame };
 /** Undercut's decisions are sent as-is: `{ pick: [a, b] }` or `{ play: n }`. */
@@ -32,7 +20,8 @@ const sim = (game: GameView<View>): View => {
 async function spectate(gameId: string) {
   const seen: GameView<View>[] = [];
   const waiters: { predicate: (g: GameView<View>) => boolean; resolve: (g: GameView<View>) => void }[] = [];
-  const sub = await new GameServer(base).spectate<View>(gameId).subscribe((game) => {
+  const games = connect();
+  const sub = await games.spectate<View>(gameId).subscribe((game) => {
     seen.push(game);
     for (const w of [...waiters]) {
       if (w.predicate(game)) {
@@ -54,7 +43,7 @@ async function spectate(gameId: string) {
 }
 
 async function newGame(playerCount: number, config: Json) {
-  const games = new GameServer(base);
+  const games = connect();
   const game = await games.create('undercut', config);
   const players: Player[] = [];
   for (let i = 0; i < playerCount; i++) players.push(await games.join<View, Decision>(game.id, `Player ${i + 1}`));

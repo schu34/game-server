@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import type { Result } from '@gs/sdk';
+import { playMove, startGame, unwrap } from '@gs/sdk/testing';
 import {
   blackjack,
   deal,
@@ -12,15 +12,10 @@ import {
   type Card,
 } from '../src/index.ts';
 
-function unwrap<T>(result: Result<T>): T {
-  if (!result.ok) throw new Error(result.error);
-  return result.value;
-}
-
 const cards = (text: string): Card[] => text.split(' ');
 
 function start(players: string[], config: unknown = { hands: 1 }, seed = 'seed'): BlackjackState {
-  return blackjack.setup({ players, config: unwrap(blackjack.parseConfig(config)), seed, now: 0 });
+  return startGame(blackjack, players, config, { seed });
 }
 
 /**
@@ -42,12 +37,11 @@ function dealt(players: string[], deck: string, config: unknown = { hands: 1 }):
   return deal(fresh, cards(deck));
 }
 
-/** Make moves in order, parsing then applying, as the server does. */
+/** Make moves in order, as whoever's turn it is. */
 function play(state: BlackjackState, ...actions: ('hit' | 'stand')[]): BlackjackState {
   for (const action of actions) {
     const [player] = blackjack.activePlayers(state) as [string];
-    const move = unwrap(blackjack.parseMove({ action }, state, player));
-    state = unwrap(blackjack.applyMove(state, move, player, { now: 0 }));
+    state = playMove(blackjack, state, player, { action });
   }
   return state;
 }

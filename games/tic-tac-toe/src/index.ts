@@ -1,5 +1,5 @@
 import { produce } from 'immer';
-import { defineTurnBasedGame, err, ok, type Outcome, type PlayerId, type Result } from '@gs/sdk';
+import { defineTurnBasedGame, err, isIntegerInRange, ok, type Outcome, type PlayerId, type Result } from '@gs/sdk';
 
 export type Mark = 'X' | 'O';
 export type Cell = Mark | null;
@@ -42,10 +42,10 @@ const turnEnd = (turnTimeMs: number | null, now: number) => (turnTimeMs === null
 
 function parseConfig(input: unknown): Result<TicTacToeConfig> {
   const { turnTimeMs = null } = (input ?? {}) as { turnTimeMs?: unknown };
-  if (turnTimeMs !== null && (!Number.isSafeInteger(turnTimeMs) || (turnTimeMs as number) < 1)) {
+  if (turnTimeMs !== null && !isIntegerInRange(turnTimeMs, 1)) {
     return err('turnTimeMs must be a positive integer or null');
   }
-  return ok({ turnTimeMs: turnTimeMs as number | null });
+  return ok({ turnTimeMs });
 }
 
 function outcome(state: TicTacToeState): Outcome | null {
@@ -78,10 +78,9 @@ export const ticTacToe = defineTurnBasedGame<TicTacToeState, TicTacToeMove, TicT
 
   parseMove(input, state): Result<TicTacToeMove> {
     const cell = (input as { cell?: unknown } | null)?.cell;
-    if (!Number.isInteger(cell) || (cell as number) < 0 || (cell as number) > 8)
-      return err('Move must be { "cell": 0-8 }');
-    if (state.board[cell as number] !== null) return err(`Cell ${cell} is already taken`);
-    return ok({ cell: cell as number });
+    if (!isIntegerInRange(cell, 0, 8)) return err('Move must be { "cell": 0-8 }');
+    if (state.board[cell] !== null) return err(`Cell ${cell} is already taken`);
+    return ok({ cell });
   },
 
   applyMove(state, { cell }, player, { now }) {
