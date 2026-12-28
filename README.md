@@ -77,7 +77,9 @@ Helpers for writing and testing games:
 - `isValidTimeLimit(value)` from `@gs/sdk` checks a time limit in a config: a positive integer (ms), or null for none
 - `nextPlayer(order, player, canPlay?)` from `@gs/sdk` says whose turn is next, skipping players who can't play
 - `seededRandom(seed, ...scope)` from `@gs/sdk/random` rolls and shuffles, always the same way for the same seed and scope
-- `startGame`, `playMove` and `unwrap` from `@gs/sdk/testing` run a game in a test as the server would
+- `startGame`, `playMove` and `unwrap` from `@gs/sdk/testing` run a game in a test as the server would.
+  `playTogether` plays several players' moves chosen from the same view, and fails if `phase` would make the server
+  refuse one
 
 ### One player at a time: `defineTurnBasedGame`
 

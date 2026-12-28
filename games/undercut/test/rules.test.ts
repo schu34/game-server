@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { SimultaneousView } from '@gs/sdk';
-import { playMove, startGame, unwrap } from '@gs/sdk/testing';
+import { playTogether, startGame, unwrap } from '@gs/sdk/testing';
 import {
   DECK,
   ranking,
@@ -16,13 +16,9 @@ function start(players: string[], config: unknown = {}, now = 0): UndercutState 
   return startGame(undercut, players, config, { now });
 }
 
-/** Submit decisions in order. */
-function decide(state: UndercutState, decisions: Record<string, unknown>, now = 0): UndercutState {
-  for (const [player, input] of Object.entries(decisions)) {
-    state = playMove(undercut, state, player, input, now);
-  }
-  return state;
-}
+/** Everyone here decides from the same view, in this order. */
+const decide = (state: UndercutState, decisions: Record<string, unknown>, now = 0): UndercutState =>
+  playTogether(undercut, state, decisions, now);
 
 /** One full round: each player reveals `card` plus their highest other card, then plays `card`. */
 function playRound(state: UndercutState, cards: Record<string, number>): UndercutState {

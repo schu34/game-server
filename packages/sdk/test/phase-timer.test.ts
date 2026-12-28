@@ -61,7 +61,7 @@ describe('defineGame with a phaseTimer', () => {
   });
 
   it('starts the clock again after every move when there is no phase', () => {
-    const { phase: _, ...noPhase } = spec;
+    const { phase: _, ...noPhase } = { ...spec, activePlayers: () => ['a'] };
     const everyMove = defineGame<State, 'ready', null>(noPhase);
     const state = playMove(everyMove, startGame(everyMove, ['a', 'b']), 'a', 'ready', 30);
     assert.equal(everyMove.deadline!(state), 130);
