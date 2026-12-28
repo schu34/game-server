@@ -46,7 +46,8 @@ export type TurnBasedGameDefinition<TState extends Json, TMove extends Json, TCo
 
   /**
    * Limits the time for each move. Every move starts the clock again, even one that keeps the turn.
-   * The state must include `turnEndsAt` (see `TimedState`). It replaces `deadline` and `onDeadline`, so don't define those too.
+   * The state must include `turnEndsAt` (see `TimedState`). It replaces `deadline` and `onDeadline`: defining either of
+   * those too throws an error.
    */
   turnTimer?: [TState] extends [TimedState] ? TurnTimer<TState> : never;
 };
@@ -67,7 +68,9 @@ export function defineTurnBasedGame<TState extends Json, TMove extends Json = Js
       activePlayers(state).includes(player) ? spec.parseMove(input, state, player) : notYourTurn(),
   };
   if (!turnTimer) return definition;
-  if (spec.deadline || spec.onDeadline) throw new Error(`${spec.type}: use either turnTimer or deadline, not both`);
+  if (spec.deadline || spec.onDeadline) {
+    throw new Error(`${spec.type}: a timer replaces deadline and onDeadline, so don't define those too`);
+  }
   return withTurnTimer(definition, turnTimer);
 }
 

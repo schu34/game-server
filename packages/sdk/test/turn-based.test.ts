@@ -112,14 +112,18 @@ describe('defineTurnBasedGame with a turnTimer', () => {
     assert.deepEqual(timed.applyMove(state, 'again', 'a', { now: 0 }), err('not twice'));
   });
 
-  it('refuses a deadline as well as a turnTimer', () => {
-    const define = () =>
-      defineTurnBasedGame<TimedGame>({
-        ...timedGame(() => 100),
-        turn: (state) => state.turn,
-        turnTimer: { limitMs: () => 100, onTimeout: (state) => state },
-      });
-    assert.throws(define, /either turnTimer or deadline/);
+  it('refuses a deadline or onDeadline as well as a turnTimer', () => {
+    const { deadline: _, onDeadline: __, ...untimed } = timedGame(() => null);
+    for (const extra of [{ deadline: () => null }, { onDeadline: (state: TimedGame) => state }]) {
+      const define = () =>
+        defineTurnBasedGame<TimedGame>({
+          ...untimed,
+          ...extra,
+          turn: (state) => state.turn,
+          turnTimer: { limitMs: () => 100, onTimeout: (state) => state },
+        });
+      assert.throws(define, /timed-turns: a timer replaces deadline and onDeadline/, Object.keys(extra)[0]);
+    }
   });
 
   it('only allows a turnTimer if every kind of state has turnEndsAt', () => {
