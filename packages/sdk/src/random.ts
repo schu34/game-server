@@ -4,6 +4,7 @@
  * Separate from `@gs/sdk` because it needs `node:crypto`, which browsers don't have.
  */
 import { createHash } from 'node:crypto';
+import { isIntegerInRange } from './validate.ts';
 
 export type SeededRandom = {
   /** An integer from `min` to `max` (inclusive), each equally likely. */
@@ -42,7 +43,7 @@ export function seededRandom(seed: string, ...scope: (string | number)[]): Seede
   };
 
   const integer = (min: number, max: number): number => {
-    if (!Number.isSafeInteger(min) || !Number.isSafeInteger(max) || max < min || max - min >= 2 ** 32) {
+    if (!Number.isSafeInteger(min) || !isIntegerInRange(max, min, min + 2 ** 32 - 1)) {
       throw new RangeError(`Can't pick an integer from ${min} to ${max}`);
     }
     return min + below(max - min + 1);

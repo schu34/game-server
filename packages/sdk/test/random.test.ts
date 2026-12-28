@@ -51,9 +51,11 @@ describe('seededRandom', () => {
   it('refuses a range it cannot pick from', () => {
     const random = seededRandom('s');
     assert.equal(random.integer(4, 4), 4);
+    assert.doesNotThrow(() => random.integer(1, 2 ** 32)); // the widest there is
     for (const [min, max] of [
       [2, 1],
       [0, 1.5],
+      [0.5, 2],
       [0, 2 ** 32],
     ] as const) {
       assert.throws(() => random.integer(min, max), RangeError);
