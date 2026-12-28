@@ -1,10 +1,8 @@
 # games-server
 
 A generic, multi-game, turn-based game server for Node.js (TypeScript, run natively by Node ≥ 24 — no build step).
-It supports games with a turn order and games where everyone decides at once. Four proof-of-concept games
-ship with it: tic-tac-toe (turns, with an optional time limit), two-thirds of the average (2–20 players decide
-simultaneously, with an optional round timer), Undercut (3–10 players reveal two cards, then secretly play one;
-the lowest unique card wins) and blackjack (1–6 players against a dealer, with private hands).
+It supports games with a turn order, games where everyone decides at once, and games that mix the two. The games in
+`games/` are proofs of concept that exercise it; each one's rules are described at the top of its `src/index.ts`.
 
 ```
 pnpm install
@@ -22,18 +20,15 @@ pnpm run db:up      # local Postgres in Docker (db:down stops it, db:reset also 
 
 ## Layout & dependency rules
 
-| Package                          | Purpose                                                                                       | Depends on                                                                    |
-| -------------------------------- | --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| `packages/sdk` (`@gs/sdk`)       | Game contract + wire types                                                                    | nothing                                                                       |
-| `packages/server` (`@gs/server`) | Engine (`core/`) + HTTP/SSE transport on [Hono](https://hono.dev) (`http/`)                   | `@gs/sdk`, `hono`, `@hono/node-server`, `pino`                                |
-| `packages/store-postgres`        | `GameStore` that keeps games in Postgres                                                      | `@gs/server`, `@gs/sdk`, `pg`                                                 |
-| `packages/client` (`@gs/client`) | Generic fetch/SSE client                                                                      | `@gs/sdk`                                                                     |
-| `games/tic-tac-toe`              | POC turn-based game                                                                           | `@gs/sdk`, `immer` (its CLI demo also uses `@gs/client`, as a dev dependency) |
-| `games/two-thirds`               | POC simultaneous-decision game                                                                | `@gs/sdk`, `immer`                                                            |
-| `games/undercut`                 | Simultaneous card game: two-step rounds (pick a pair, then play one), cycles and eliminations | `@gs/sdk`, `immer` (its CLI demo also uses `@gs/client`, as a dev dependency) |
-| `games/blackjack`                | Turn-based card game with private hands, a hidden deck and a dealer                           | `@gs/sdk`, `immer` (its CLI demo also uses `@gs/client`, as a dev dependency) |
-| `apps/dev-server`                | Wires games into the server; load test in `bench/`                                            | `@gs/server`, `@gs/store-postgres`, the games, `pino`, `pino-pretty`          |
-| `apps/tic-tac-toe-web`           | Experimental React UI for tic-tac-toe (Vite; `pnpm run dev:web`)                              | `@gs/client`, `@gs/sdk`, the game's types, `react`, `react-dom`               |
+| Package                          | Purpose                                                                     | Depends on                                                                          |
+| -------------------------------- | --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `packages/sdk` (`@gs/sdk`)       | Game contract + wire types                                                  | nothing                                                                             |
+| `packages/server` (`@gs/server`) | Engine (`core/`) + HTTP/SSE transport on [Hono](https://hono.dev) (`http/`) | `@gs/sdk`, `hono`, `@hono/node-server`, `pino`                                      |
+| `packages/store-postgres`        | `GameStore` that keeps games in Postgres                                    | `@gs/server`, `@gs/sdk`, `pg`                                                       |
+| `packages/client` (`@gs/client`) | Generic fetch/SSE client                                                    | `@gs/sdk`                                                                           |
+| `games/*`                        | POC games, one package each                                                 | `@gs/sdk`; some also use `immer`, or `@gs/client` for a CLI demo (a dev dependency) |
+| `apps/dev-server`                | Wires games into the server; load test in `bench/`                          | `@gs/server`, `@gs/store-postgres`, the games, `pino`, `pino-pretty`                |
+| `apps/tic-tac-toe-web`           | Experimental React UI for tic-tac-toe (Vite; `pnpm run dev:web`)            | `@gs/client`, `@gs/sdk`, the game's types, `react`, `react-dom`                     |
 
 The rules live in each package's `package.json`, and pnpm enforces them: a package can only resolve the
 dependencies it declares (internal ones as `workspace:*`), so an undeclared import, such as the server

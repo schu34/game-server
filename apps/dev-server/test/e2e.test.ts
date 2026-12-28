@@ -19,10 +19,7 @@ describe('tic-tac-toe end to end over HTTP + SSE', () => {
   it('plays a full game; spectators see every state; outsiders are rejected', async (t) => {
     const games = connect();
 
-    assert.deepEqual(
-      (await games.gameTypes()).map((g) => g.type),
-      ['tic-tac-toe', 'two-thirds', 'undercut', 'blackjack'],
-    );
+    assert.ok((await games.gameTypes()).some(({ type }) => type === 'tic-tac-toe'));
 
     const game = await games.create('tic-tac-toe');
     const seen: GameView[] = [];

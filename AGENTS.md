@@ -158,10 +158,10 @@ weaken a failing test to get there; fix the cause, or say plainly that you could
    pass), test that too: the server can't tell, and the game would wait for them forever.
    Game tests need only `@gs/sdk` and `node:*`.
 10. **Wire it up** in `apps/dev-server`: add the package to its `package.json` as `workspace:*`, register it in
-    `src/app.ts`, and add its type to the list in `test/e2e.test.ts`. Add an end-to-end test under
+    `src/app.ts`, and add an end-to-end test under
     `apps/dev-server/test/` that plays a game over HTTP with `@gs/client`; `useTestServer` runs the server.
-11. **Document it** with a row in the README layout table, and in the list of games in the README's introduction.
-    A CLI demo (`cli/play.ts` and a `demo:<name>` script) is optional.
+11. **Describe the rules** in a comment at the top of `src/index.ts`. The README doesn't list the games. A CLI demo
+    (`cli/play.ts` and a `demo:<name>` script) is optional.
 
 ## Commits and PRs
 
