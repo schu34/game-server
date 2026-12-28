@@ -21,6 +21,7 @@ import {
   err,
   fieldsOf,
   isIntegerInRange,
+  isTimeLimit,
   ok,
   parseOptions,
   type Outcome,
@@ -94,7 +95,7 @@ function parseConfig(input: unknown): Result<Config> {
   if (!isIntegerInRange(cycles, 1, MAX_CYCLES)) {
     return err(`cycles must be an integer from 1 to ${MAX_CYCLES}`);
   }
-  if (decisionTimeMs !== null && !isIntegerInRange(decisionTimeMs, 1)) {
+  if (!isTimeLimit(decisionTimeMs)) {
     return err('decisionTimeMs must be a positive integer or null');
   }
   return ok({ cycles, decisionTimeMs });

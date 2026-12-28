@@ -14,6 +14,11 @@ export function isIntegerInRange(value: unknown, min: number, max = Number.MAX_S
   return Number.isSafeInteger(value) && (value as number) >= min && (value as number) <= max;
 }
 
+/** Is this a time limit from a config: a positive integer (in ms), or null for no limit? */
+export function isTimeLimit(value: unknown): value is number | null {
+  return value === null || isIntegerInRange(value, 1);
+}
+
 /**
  * The fields of an untrusted move, each still to be checked: `const { cell } = fieldsOf(input)`. Input that isn't an
  * object has no fields, so they are all undefined.

@@ -4,6 +4,7 @@ import {
   err,
   fieldsOf,
   isIntegerInRange,
+  isTimeLimit,
   nextPlayer,
   ok,
   parseOptions,
@@ -51,7 +52,7 @@ function parseConfig(input: unknown): Result<TicTacToeConfig> {
   const options = parseOptions(input, { turnTimeMs: null });
   if (!options.ok) return options;
   const { turnTimeMs } = options.value;
-  if (turnTimeMs !== null && !isIntegerInRange(turnTimeMs, 1)) {
+  if (!isTimeLimit(turnTimeMs)) {
     return err('turnTimeMs must be a positive integer or null');
   }
   return ok({ turnTimeMs });
