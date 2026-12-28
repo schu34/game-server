@@ -4,6 +4,7 @@ import {
   err,
   fieldsOf,
   isIntegerInRange,
+  nextPlayer,
   ok,
   parseOptions,
   type Outcome,
@@ -44,8 +45,7 @@ export function winningMark(board: readonly Cell[]): Mark | null {
   return null;
 }
 
-const opponentOf = (state: TicTacToeState, player: PlayerId): PlayerId =>
-  Object.keys(state.marks).find((p) => p !== player)!;
+const opponentOf = (state: TicTacToeState, player: PlayerId): PlayerId => nextPlayer(Object.keys(state.marks), player);
 
 function parseConfig(input: unknown): Result<TicTacToeConfig> {
   const options = parseOptions(input, { turnTimeMs: null });
