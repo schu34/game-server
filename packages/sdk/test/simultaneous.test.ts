@@ -70,7 +70,6 @@ describe('defineSimultaneousGame', () => {
     assert.deepEqual(state.game.totals, { a: 1, b: 5, c: 2 });
     assert.deepEqual(state.game.log, [{ missing: [], timedOut: false }]);
     assert.equal(state.round, 2);
-    assert.equal(state.roundStartedAt, 2500);
     assert.deepEqual(state.decisions, {});
     assert.deepEqual(game.activePlayers(state), ['a', 'b', 'c']);
   });
@@ -173,6 +172,14 @@ describe('defineSimultaneousGame', () => {
       assert.equal(state.round, 2);
       assert.equal(game.deadline!(state), 61_000); // next round's clock starts now
       assert.equal((game.view!(state, null) as SimultaneousView<number>).roundDeadline, 61_000);
+    });
+
+    it('starts the clock again when the last decision ends a round early', () => {
+      const game = sumGame({ timeLimitMs: 30_000 });
+      let state = start(game, ['a', 'b'], 1000);
+      state = unwrap(decide(game, state, 'a', 1, 2000));
+      state = unwrap(decide(game, state, 'b', 1, 5000));
+      assert.equal(game.deadline!(state), 35_000);
     });
 
     it('has no deadline once the game is over', () => {
