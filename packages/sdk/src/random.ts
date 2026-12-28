@@ -23,6 +23,10 @@ export type SeededRandom = {
  * themselves are safe to show: they reveal nothing about the seed or about other results.
  */
 export function seededRandom(seed: string, ...scope: (string | number)[]): SeededRandom {
+  // JSON turns NaN and Infinity into null, so a bug in the scope would repeat the same results unnoticed.
+  if (!scope.every((part) => typeof part === 'string' || Number.isFinite(part))) {
+    throw new RangeError(`A scope can only have strings and finite numbers, not ${scope.join(', ')}`);
+  }
   // SHA-256 keeps the seed's full strength. A 32-bit generator could be brute-forced from the cards a player can
   // see, which would give away the ones they can't.
   let counter = 0;

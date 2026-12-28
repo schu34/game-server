@@ -38,7 +38,7 @@ export type SetupContext<TConfig> = {
   players: PlayerId[];
   /** Config as returned by `parseConfig`. */
   config: TConfig;
-  /** Per-game random seed. Store whatever RNG state you need inside your game state. */
+  /** Random and different for each game, for `seededRandom` (`@gs/sdk/random`). SECRET: if state keeps it, `view` must not. */
   seed: string;
   /** Server time (epoch ms) when the game started. Games never read clocks themselves. */
   now: number;

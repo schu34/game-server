@@ -7,6 +7,9 @@ import { buildServer } from '../src/app.ts';
 /**
  * Run a dev server on a free port for this test file, and stop it afterwards. Call it once, at the top of the file.
  * `connect` makes a client for it, and only works inside a test: the server isn't listening until then.
+ *
+ * Close every subscription with `t.after(() => subscription.close())`: one left open by a failed test reconnects for
+ * ever, so the run never ends.
  */
 export function useTestServer(options: Omit<GameServerOptions, 'registry'> = {}) {
   const { server, manager } = buildServer(options);

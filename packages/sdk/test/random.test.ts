@@ -30,6 +30,24 @@ describe('seededRandom', () => {
     for (const count of counts.values()) assert.ok(count > 850 && count < 1150, String(count));
   });
 
+  it('favours no part of a range that does not divide evenly into the random numbers behind it', () => {
+    const random = seededRandom('s');
+    const third = 2 ** 30;
+    let inFirstThird = 0;
+    for (let i = 0; i < 1500; i++) if (random.integer(0, 3 * third - 1) < third) inFirstThird++;
+    assert.ok(inFirstThird > 400 && inFirstThird < 600, String(inFirstThird)); // about 750 if it were biased
+  });
+
+  it('never changes what a seed gives, because saved games depend on it', () => {
+    assert.deepEqual(rolls('s', 'dice', 1).slice(0, 10), [6, 5, 4, 3, 4, 1, 1, 1, 2, 4]);
+  });
+
+  it('refuses a scope that would be mistaken for another', () => {
+    for (const part of [NaN, Infinity, undefined as unknown as number]) {
+      assert.throws(() => seededRandom('s', 'deck', part), RangeError, String(part));
+    }
+  });
+
   it('refuses a range it cannot pick from', () => {
     const random = seededRandom('s');
     assert.equal(random.integer(4, 4), 4);
