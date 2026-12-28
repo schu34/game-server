@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { playMove, startGame, unwrap } from '@gs/sdk/testing';
+import { playTogether, startGame, unwrap } from '@gs/sdk/testing';
 import { scoreRound, twoThirds, type TwoThirdsState } from '../src/index.ts';
 
 function start(players: string[], config: unknown = {}, now = 0): TwoThirdsState {
@@ -8,10 +8,8 @@ function start(players: string[], config: unknown = {}, now = 0): TwoThirdsState
 }
 
 function round(state: TwoThirdsState, guesses: Record<string, number>, now = 0): TwoThirdsState {
-  for (const [player, guess] of Object.entries(guesses)) {
-    state = playMove(twoThirds, state, player, { guess }, now);
-  }
-  return state;
+  const moves = Object.fromEntries(Object.entries(guesses).map(([player, guess]) => [player, { guess }]));
+  return playTogether(twoThirds, state, moves, now);
 }
 
 describe('two-thirds rules', () => {

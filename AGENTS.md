@@ -148,7 +148,8 @@ weaken a failing test to get there; fix the cause, or say plainly that you could
 8. **Use `type` aliases, not `interface`,** for state and config, so TypeScript can check them
    against `Json`.
 9. **Test the rules directly** in `test/rules.test.ts`: `startGame` and `playMove` from
-   `@gs/sdk/testing` call the game as the server does, and `unwrap` gets a result's value. Cover
+   `@gs/sdk/testing` call the game as the server does, and `unwrap` gets a result's value. If players can
+   act at the same time, play those moves with `playTogether`, which also checks `phase`. Cover
    wins, draws, illegal moves, turn order and every branch of `view`. If a player can be left without a legal move (stalemate, a forced
    pass), test that too: the server can't tell, and the game would wait for them forever.
    Game tests need only `@gs/sdk` and `node:*`.
