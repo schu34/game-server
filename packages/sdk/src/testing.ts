@@ -1,4 +1,5 @@
-/** @gs/sdk/testing — for testing a game's rules directly, calling it as the server does. */
+/** @gs/sdk/testing — for testing a game's rules directly, calling it as the server does. It doesn't check that states are
+ * JSON, or refuse moves after a deadline: the server does. */
 import type { GameDefinition, Json, PlayerId, Result } from './index.ts';
 
 /** The value of a successful result. Throws the error of a failed one. */
@@ -30,7 +31,7 @@ export function playMove<TState extends Json, TMove extends Json, TConfig extend
 
 /**
  * Play each player's move in this order, all chosen from the same view, as when players decide at the same time.
- * Throws if the server would refuse one because an earlier move changed the game's `phase`.
+ * Throws if the server would refuse one because an earlier move changed the game's `phase`, or ended the game.
  */
 export function playTogether<TState extends Json, TMove extends Json, TConfig extends Json>(
   game: GameDefinition<TState, TMove, TConfig>,
@@ -40,6 +41,7 @@ export function playTogether<TState extends Json, TMove extends Json, TConfig ex
 ): TState {
   let next = state;
   for (const [i, [player, input]] of Object.entries(moves).entries()) {
+    if (game.outcome(next)) throw new Error(`The server would refuse ${player}'s move: the game is over`);
     const samePhase = i === 0 || (game.phase !== undefined && game.phase(next) === game.phase(state));
     if (!samePhase) throw new Error(`The server would refuse ${player}'s move: an earlier one changed the phase`);
     next = playMove(game, next, player, input, now);
@@ -52,6 +54,7 @@ function checkPhase<TState extends Json, TMove extends Json, TConfig extends Jso
   game: GameDefinition<TState, TMove, TConfig>,
   state: TState,
 ): TState {
+  if (game.outcome(state)) return state; // the server doesn't ask who is active once the game is over
   const waitingFor = game.activePlayers(state);
   if (waitingFor.length > 1 && !game.phase) {
     throw new Error(`${game.type} is waiting for ${waitingFor.join(' and ')} at once, so it must define phase`);

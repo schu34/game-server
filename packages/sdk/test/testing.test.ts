@@ -25,6 +25,17 @@ describe('playTogether', () => {
     assert.deepEqual(state.ready, ['b', 'a']);
   });
 
+  it('plays every move at the time it is given', () => {
+    const times: number[] = [];
+    const game = defineGame({
+      ...spec,
+      phase: () => 1,
+      applyMove: (state, move, player, ctx) => (times.push(ctx.now), spec.applyMove(state, move, player, ctx)),
+    });
+    playTogether(game, startGame(game, ['a', 'b']), { a: 'ready', b: 'ready' }, 50);
+    assert.deepEqual(times, [50, 50]);
+  });
+
   it('throws when an earlier move changed the phase', () => {
     const game = defineGame({ ...spec, phase: (state) => state.ready.length });
     const state = startGame(game, ['a', 'b']);
@@ -36,6 +47,30 @@ describe('playTogether', () => {
     const game = defineGame({ ...spec, activePlayers: () => ['a'] });
     const state = startGame(game, ['a', 'b']);
     assert.throws(() => playTogether(game, state, { a: 'ready', b: 'ready' }), /refuse b's move/);
+  });
+});
+
+describe('a finished game', () => {
+  const first: GameSpec<State, 'ready', null> = {
+    ...spec,
+    phase: () => 1,
+    activePlayers: () => ['a', 'b'],
+    outcome: (state) => (state.ready.length > 0 ? { winners: [state.ready[0]!] } : null),
+  };
+
+  it('takes no more moves, even in the same phase', () => {
+    const game = defineGame(first);
+    const state = startGame(game, ['a', 'b']);
+    assert.throws(() => playTogether(game, state, { a: 'ready', b: 'ready' }), /refuse b's move: the game is over/);
+  });
+
+  it('may still name active players, because the server no longer asks', () => {
+    const { phase: _, ...noPhase } = first;
+    const game = defineGame<State, 'ready', null>({
+      ...noPhase,
+      activePlayers: (state) => (state.ready.length > 0 ? ['a', 'b'] : ['a']),
+    });
+    assert.deepEqual(playMove(game, startGame(game, ['a', 'b']), 'a', 'ready').ready, ['a']);
   });
 });
 
