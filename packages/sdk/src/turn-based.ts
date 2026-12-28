@@ -7,24 +7,8 @@
  * If a player may ever move out of turn (to resign, or answer a draw offer), use `defineGame` and check the
  * turn in `parseMove` yourself, with `notYourTurn`.
  */
-import {
-  notYourTurn,
-  ok,
-  type GameDefinition,
-  type Json,
-  type PlayerId,
-  type Result,
-  type TransitionContext,
-} from './index.ts';
-
-/** What the state of a game with a `turnTimer` must include. */
-export type TimedState = {
-  /**
-   * When the current turn runs out (epoch ms), or null for no limit. The helper sets it, so the game never needs to:
-   * start with null in `setup`, then leave it alone. Clients get it as `GameView.deadline`.
-   */
-  turnEndsAt: number | null;
-};
+import { notYourTurn, type GameDefinition, type Json, type PlayerId, type TransitionContext } from './index.ts';
+import { withPhaseTimer, type TimedState } from './phase-timer.ts';
 
 export type TurnTimer<TState extends Json> = {
   /** How long the player whose turn it is has to move, in ms, or null for no limit. Usually from the config. */
@@ -68,36 +52,11 @@ export function defineTurnBasedGame<TState extends Json, TMove extends Json = Js
       activePlayers(state).includes(player) ? spec.parseMove(input, state, player) : notYourTurn(),
   };
   if (!turnTimer) return definition;
-  if (spec.deadline || spec.onDeadline) {
-    throw new Error(`${spec.type}: a timer replaces deadline and onDeadline, so don't define those too`);
-  }
-  return withTurnTimer(definition, turnTimer);
-}
-
-/** Sets `turnEndsAt` on every state the game returns, and calls `onTimeout` when it passes. */
-function withTurnTimer<TState extends Json, TMove extends Json, TConfig extends Json>(
-  game: GameDefinition<TState, TMove, TConfig>,
-  timer: TurnTimer<TState>,
-): GameDefinition<TState, TMove, TConfig> {
-  const startClock = (state: TState, now: number): TState => {
-    const limit = game.outcome(state) ? null : timer.limitMs(state);
-    const time: TimedState = { turnEndsAt: limit === null ? null : now + limit };
-    return Object.assign({}, state, time);
-  };
-  return {
-    ...game,
-    setup: (ctx) => startClock(game.setup(ctx), ctx.now),
-    applyMove(state, move, player, ctx): Result<TState> {
-      const result = game.applyMove(state, move, player, ctx);
-      return result.ok ? ok(startClock(result.value, ctx.now)) : result;
-    },
-    // `turnTimer`'s type only allows it when the state has `turnEndsAt`.
-    deadline: (state) => (state as TState & TimedState).turnEndsAt,
-    onDeadline(state, ctx) {
-      const [player] = game.activePlayers(state) as [PlayerId]; // there is no deadline once the game is over
-      return startClock(timer.onTimeout(state, player, ctx), ctx.now);
-    },
-  };
+  const timer: TurnTimer<TState> = turnTimer;
+  return withPhaseTimer(definition, {
+    limitMs: timer.limitMs,
+    onTimeout: (state, [player], ctx) => timer.onTimeout(state, player!, ctx),
+  });
 }
 
 /**

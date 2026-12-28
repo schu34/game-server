@@ -161,7 +161,9 @@ Clients see the current deadline as `GameView.deadline`, in the server's time. F
 the client's own clock, which may be wrong: a started view also has `now`, the server's time when it was made, so
 `deadline - now` is the time left when the view arrives (less the network delay).
 
-The helpers do this for you. With `defineTurnBasedGame`, use `turnTimer` (above). With `defineSimultaneousGame`, set
+The helpers do this for you, so few games need to write either. With `defineTurnBasedGame`, use `turnTimer` (above).
+With `defineGame`, use `phaseTimer`: it works the same way, except that the clock starts again when `phase` changes, and
+`onTimeout` gets every player the game was still waiting for. With `defineSimultaneousGame`, set
 `timeLimitMs(state)`: when it expires the round resolves with whatever was submitted, and `resolve`'s `missing` lists
 who didn't decide, so each game sets its own policy.
 
