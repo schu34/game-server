@@ -9,19 +9,18 @@ import {
   type Outcome,
   type PlayerId,
   type Result,
+  type TimedState,
 } from '@gs/sdk';
 
 export type Mark = 'X' | 'O';
 export type Cell = Mark | null;
 
-export type TicTacToeState = {
+export type TicTacToeState = TimedState & {
   board: Cell[];
   marks: { [player: PlayerId]: Mark };
   turn: PlayerId;
   /** Time allowed per turn, or null for no limit. */
   turnTimeMs: number | null;
-  /** When the current turn runs out (epoch ms), or null for no limit. */
-  turnEndsAt: number | null;
   /** The player who ran out of time, and so lost. */
   timedOut: PlayerId | null;
 };
@@ -47,8 +46,6 @@ export function winningMark(board: readonly Cell[]): Mark | null {
 
 const opponentOf = (state: TicTacToeState, player: PlayerId): PlayerId =>
   Object.keys(state.marks).find((p) => p !== player)!;
-
-const turnEnd = (turnTimeMs: number | null, now: number) => (turnTimeMs === null ? null : now + turnTimeMs);
 
 function parseConfig(input: unknown): Result<TicTacToeConfig> {
   const options = parseOptions(input, { turnTimeMs: null });
@@ -76,14 +73,14 @@ export const ticTacToe = defineTurnBasedGame<TicTacToeState, TicTacToeMove, TicT
   maxPlayers: 2,
   parseConfig,
 
-  setup({ players, config: { turnTimeMs }, now }) {
+  setup({ players, config: { turnTimeMs } }) {
     const [x, o] = players as [PlayerId, PlayerId];
     return {
       board: Array<Cell>(9).fill(null),
       marks: { [x]: 'X', [o]: 'O' },
       turn: x,
       turnTimeMs,
-      turnEndsAt: turnEnd(turnTimeMs, now),
+      turnEndsAt: null,
       timedOut: null,
     };
   },
@@ -95,12 +92,11 @@ export const ticTacToe = defineTurnBasedGame<TicTacToeState, TicTacToeMove, TicT
     return ok({ cell });
   },
 
-  applyMove(state, { cell }, player, { now }) {
+  applyMove(state, { cell }, player) {
     return ok(
       produce(state, (draft) => {
         draft.board[cell] = state.marks[player]!;
         draft.turn = opponentOf(state, player);
-        draft.turnEndsAt = turnEnd(state.turnTimeMs, now);
       }),
     );
   },
@@ -109,10 +105,11 @@ export const ticTacToe = defineTurnBasedGame<TicTacToeState, TicTacToeMove, TicT
 
   outcome,
 
-  deadline: (state) => state.turnEndsAt,
-
-  /** Running out of time loses the game. */
-  onDeadline: (state) => ({ ...state, timedOut: state.turn, turnEndsAt: null }),
+  turnTimer: {
+    limitMs: (state) => state.turnTimeMs,
+    /** Running out of time loses the game. */
+    onTimeout: (state, player) => ({ ...state, timedOut: player }),
+  },
 });
 
 /** Render a board as text, e.g. for a CLI. */
