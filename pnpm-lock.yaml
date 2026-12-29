@@ -190,6 +190,9 @@ importers:
       '@gs/game-blackjack':
         specifier: workspace:*
         version: link:../../games/blackjack
+      '@gs/game-liars-dice':
+        specifier: workspace:*
+        version: link:../../games/liars-dice
       '@gs/game-tic-tac-toe':
         specifier: workspace:*
         version: link:../../games/tic-tac-toe
@@ -268,6 +271,15 @@ importers:
       '@gs/client':
         specifier: workspace:*
         version: link:../../packages/client
+
+  games/liars-dice:
+    dependencies:
+      '@gs/sdk':
+        specifier: workspace:*
+        version: link:../../packages/sdk
+      immer:
+        specifier: 11.2.9
+        version: 11.2.9
 
   games/tic-tac-toe:
     dependencies:
