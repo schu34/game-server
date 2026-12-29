@@ -1,9 +1,10 @@
 /**
  * @gs/sdk/random — randomness for games: dice, shuffles, who goes first.
  *
- * Separate from `@gs/sdk` because it needs `node:crypto`, which browsers don't have.
+ * Separate from `@gs/sdk` so that clients, which have no use for it, don't load the hash function.
  */
-import { createHash } from 'node:crypto';
+import { sha256 } from '@noble/hashes/sha2.js';
+import { createView, utf8ToBytes } from '@noble/hashes/utils.js';
 import { isIntegerInRange } from './validate.ts';
 
 export type SeededRandom = {
@@ -31,13 +32,14 @@ export function seededRandom(seed: string, ...scope: (string | number)[]): Seede
     throw new RangeError(`A scope can only have strings and finite numbers, not ${scope.join(', ')}`);
   }
   // SHA-256 keeps the seed's full strength. A 32-bit generator could be brute-forced from the cards a player can
-  // see, which would give away the ones they can't.
+  // see, which would give away the ones they can't. It isn't Node's or the browser's own SHA-256: UIs import games, but
+  // browsers don't have `node:crypto`, and their `crypto.subtle` is asynchronous.
   let counter = 0;
   const below = (limit: number): number => {
     const unbiased = 2 ** 32 - (2 ** 32 % limit);
     for (;;) {
-      const hash = createHash('sha256').update(JSON.stringify([seed, scope, counter++]));
-      const value = hash.digest().readUInt32BE();
+      const hash = sha256(utf8ToBytes(JSON.stringify([seed, scope, counter++])));
+      const value = createView(hash).getUint32(0);
       if (value < unbiased) return value % limit;
     }
   };
