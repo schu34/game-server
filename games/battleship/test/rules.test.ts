@@ -62,6 +62,7 @@ describe('battleship placement', () => {
     const both = playMove(battleship, half, 'a', { ships: FLEET });
     assert.deepEqual(battleship.activePlayers(both), ['a']); // a fires first, whoever placed first
     assert.notEqual(battleship.phase!(both), battleship.phase!(state));
+    assert.deepEqual(view(both, null).placed, ['a', 'b']); // nor does it say who placed first
   });
 
   it('is final, and nobody can fire until both are ready', () => {
@@ -86,7 +87,7 @@ describe('battleship placement', () => {
       { ships: null },
       { ships: incomplete },
       withCarrier({ row: 0, column: 0 }),
-      withCarrier({ row: 0, column: 0, direction: 'up' }),
+      withCarrier({ row: 5, column: 9, direction: 'up' }),
       withCarrier({ row: -1, column: 0, direction: 'across' }),
       withCarrier({ row: 0, column: '0', direction: 'across' }),
       withCarrier({ row: 9, column: 6, direction: 'across' }),
@@ -115,6 +116,7 @@ describe('battleship firing', () => {
       {},
       { fire: 3 },
       { fire: { row: 10, column: 0 } },
+      { fire: { row: 0, column: 10 } },
       { fire: { row: 0 } },
       { ships: DOWN },
     ]) {
@@ -123,6 +125,11 @@ describe('battleship firing', () => {
     assert.equal(errorCode({ fire: { row: 0, column: 0 } }, state, 'a'), 'invalid');
     assert.equal(errorCode({ fire: { row: 5, column: 5 } }, state, 'a'), 'accepted'); // only b has fired there
     assert.equal(errorCode({ fire: { row: 1, column: 1 } }, state, 'b'), 'NOT_YOUR_TURN');
+  });
+
+  it('keeps only the row and column of a shot', () => {
+    const move = battleship.parseMove({ fire: { row: 0, column: 0, extra: 1 }, extra: 1 }, placed(), 'a');
+    assert.deepEqual(unwrap(move), { fire: { row: 0, column: 0 } });
   });
 
   it('says which ship was sunk, but only once all of it is hit', () => {
