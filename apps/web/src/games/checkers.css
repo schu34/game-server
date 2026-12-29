@@ -1,0 +1,48 @@
+.checkers {
+  max-width: 560px;
+  gap: 0;
+}
+
+.checkers .square {
+  border: 0;
+  border-radius: 0;
+}
+
+.checkers .light {
+  background: #ead9b8;
+}
+
+.checkers .dark {
+  background: #7d5a3c;
+}
+
+.checkers .available {
+  box-shadow: inset 0 0 0 3px #ffd84d;
+}
+
+.checkers .chosen {
+  background: #b08a2e;
+}
+
+.checkers .square:focus-visible {
+  z-index: 1;
+}
+
+.checkers .piece {
+  display: grid;
+  place-items: center;
+  width: 76%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 2px solid #f4f4f0;
+  color: #ffffff;
+  font-size: clamp(1rem, 5vw, 1.8rem);
+}
+
+.checkers .black {
+  background: #1d1d1b;
+}
+
+.checkers .red {
+  background: #c0302a;
+}
