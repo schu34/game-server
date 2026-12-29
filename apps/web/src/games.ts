@@ -1,6 +1,7 @@
 import type { GameUi } from './game-ui.ts';
 import { battleshipUi } from './games/battleship/index.tsx';
 import { checkersUi } from './games/checkers.tsx';
+import { connectFourUi } from './games/connect-four.tsx';
 import { liarsDiceUi } from './games/liars-dice.tsx';
 import { ticTacToeUi } from './games/tic-tac-toe.tsx';
 
@@ -10,4 +11,5 @@ export const games: { [type: string]: GameUi | undefined } = {
   checkers: checkersUi,
   'liars-dice': liarsDiceUi,
   battleship: battleshipUi,
+  'connect-four': connectFourUi,
 };

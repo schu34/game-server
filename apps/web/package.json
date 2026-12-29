@@ -13,6 +13,7 @@
     "@gs/client": "workspace:*",
     "@gs/game-battleship": "workspace:*",
     "@gs/game-checkers": "workspace:*",
+    "@gs/game-connect-four": "workspace:*",
     "@gs/game-liars-dice": "workspace:*",
     "@gs/game-tic-tac-toe": "workspace:*",
     "@gs/react": "workspace:*",

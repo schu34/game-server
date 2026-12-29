@@ -248,6 +248,9 @@ importers:
       '@gs/game-checkers':
         specifier: workspace:*
         version: link:../../games/checkers
+      '@gs/game-connect-four':
+        specifier: workspace:*
+        version: link:../../games/connect-four
       '@gs/game-liars-dice':
         specifier: workspace:*
         version: link:../../games/liars-dice
