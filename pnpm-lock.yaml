@@ -245,6 +245,9 @@ importers:
       '@gs/game-checkers':
         specifier: workspace:*
         version: link:../../games/checkers
+      '@gs/game-liars-dice':
+        specifier: workspace:*
+        version: link:../../games/liars-dice
       '@gs/game-tic-tac-toe':
         specifier: workspace:*
         version: link:../../games/tic-tac-toe
