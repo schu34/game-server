@@ -246,3 +246,9 @@ button.primary {
 .square:not([aria-disabled='true']):hover {
   border-color: var(--accent);
 }
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
