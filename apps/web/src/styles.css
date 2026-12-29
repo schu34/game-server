@@ -1,0 +1,211 @@
+:root {
+  --bg: #f6f6f4;
+  --card: #ffffff;
+  --text: #1d1d1b;
+  --muted: #65655f;
+  --line: #d0d0ca;
+  --accent: #2459c4;
+  --on-accent: #ffffff;
+  --error: #b83224;
+  color-scheme: light dark;
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #161615;
+    --card: #222220;
+    --text: #ececea;
+    --muted: #a3a39c;
+    --line: #45453f;
+    --accent: #8ab0ff;
+    --on-accent: #10192d;
+    --error: #ff8b7d;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+}
+
+main {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 16px 12px;
+}
+
+h1 {
+  font-size: 1.4rem;
+  margin: 12px 0;
+}
+
+h2 {
+  font-size: 1.1rem;
+  margin: 0;
+}
+
+h3 {
+  font-size: 1rem;
+  margin: 0;
+}
+
+p {
+  margin: 0;
+}
+
+a {
+  color: var(--accent);
+}
+
+.card,
+form {
+  display: grid;
+  /* minmax(0, …) lets a wide board scroll or shrink instead of stretching the page. */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 16px;
+}
+
+.game-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.error {
+  color: var(--error);
+}
+
+label {
+  display: grid;
+  gap: 4px;
+}
+
+label.checkbox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+input,
+button {
+  font: inherit;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--text);
+}
+
+button {
+  cursor: pointer;
+  min-height: 40px;
+}
+
+button:disabled,
+button[aria-disabled='true'] {
+  cursor: default;
+}
+
+button:disabled {
+  opacity: 0.6;
+}
+
+button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.players {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.players li {
+  padding: 4px 10px;
+  border: 2px solid var(--line);
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+
+.players li.active {
+  border-color: var(--accent);
+}
+
+.player-name {
+  font-weight: 600;
+}
+
+.player-note {
+  margin-left: 8px;
+}
+
+.status-line {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.status {
+  font-weight: 600;
+}
+
+.my-turn {
+  color: var(--accent);
+}
+
+.timer {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.timer.urgent {
+  color: var(--error);
+  font-weight: 600;
+}
+
+.watching {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.share {
+  margin-top: 12px;
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
