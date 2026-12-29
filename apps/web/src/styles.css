@@ -220,3 +220,29 @@ button.primary {
   font-size: 0.9rem;
   overflow-wrap: anywhere;
 }
+
+.board {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+/* The rows are only there for screen readers: every square is laid out on the board's own grid. */
+.board [role='row'] {
+  display: contents;
+}
+
+.square {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 0;
+  aspect-ratio: 1;
+  padding: 0;
+  line-height: 1;
+}
+
+.square:not([aria-disabled='true']):hover {
+  border-color: var(--accent);
+}

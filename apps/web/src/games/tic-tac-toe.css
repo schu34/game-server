@@ -1,0 +1,9 @@
+.tic-tac-toe {
+  max-width: 360px;
+  gap: 6px;
+}
+
+.tic-tac-toe .square {
+  font-size: 2.4rem;
+  font-weight: 700;
+}
