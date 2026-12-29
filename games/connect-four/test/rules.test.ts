@@ -39,8 +39,13 @@ describe('connect 4 rules', () => {
     }
   });
 
+  it('has no time limit unless configured', () => {
+    assert.equal(connectFour.deadline!(start()), null);
+  });
+
   it('a player who runs out of time loses', () => {
     let state = startGame(connectFour, ['a', 'b'], { turnTimeMs: 1000 });
+    assert.deepEqual(connectFour.outcome(connectFour.onDeadline!(state, { now: 1000 })), { winners: ['b'] });
     state = playMove(connectFour, state, 'a', { column: 3 }, 400);
     assert.equal(connectFour.deadline!(state), 1400);
     state = connectFour.onDeadline!(state, { now: 1400 });
@@ -86,7 +91,7 @@ describe('connect 4 rules', () => {
 
   it('finds four in a row in every direction, up to the edges', () => {
     assert.equal(winningDisc(board('...rrrr')), 'red');
-    assert.equal(winningDisc(board('y......', 'y......', 'y......', 'y......', 'r......', 'r......')), 'yellow');
+    assert.equal(winningDisc(board('......y', '......y', '......y', '......y', '......r', '......r')), 'yellow');
     assert.equal(winningDisc(board('......r', '.....ry', '....ryy', '...ryyy')), 'red');
     assert.equal(winningDisc(board('y......', 'ry.....', 'rry....', 'rrry...')), 'yellow');
   });
