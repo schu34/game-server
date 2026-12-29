@@ -12,6 +12,7 @@
   "dependencies": {
     "@gs/client": "workspace:*",
     "@gs/game-battleship": "workspace:*",
+    "@gs/game-blackjack": "workspace:*",
     "@gs/game-checkers": "workspace:*",
     "@gs/game-connect-four": "workspace:*",
     "@gs/game-liars-dice": "workspace:*",

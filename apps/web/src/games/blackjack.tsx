@@ -1,0 +1,98 @@
+import type { BlackjackMove, BlackjackView, HandResult, SeatStatus, VisibleCard } from '@gs/game-blackjack';
+import { defineGameUi, type BoardProps } from '../game-ui.ts';
+import './blackjack.css';
+
+type Props = BoardProps<BlackjackView, BlackjackMove>;
+
+const RANKS: { [rank: string]: string } = { A: 'ace', T: '10', J: 'jack', Q: 'queen', K: 'king' };
+const SUITS: { [suit: string]: { name: string; symbol: string } } = {
+  S: { name: 'spades', symbol: '♠' },
+  H: { name: 'hearts', symbol: '♥' },
+  D: { name: 'diamonds', symbol: '♦' },
+  C: { name: 'clubs', symbol: '♣' },
+};
+const STATUSES: { [status in SeatStatus]: string } = { in: '', stood: 'stood', bust: 'bust', blackjack: 'blackjack' };
+
+function Card({ card }: { card: VisibleCard }) {
+  if (card === null) return <li className="playing-card back" aria-label="face down" />;
+  const [rank, suit] = [card[0]!, SUITS[card[1]!]!];
+  const red = suit.name === 'hearts' || suit.name === 'diamonds';
+  return (
+    <li className={`playing-card ${red ? 'red-suit' : ''}`} aria-label={`${RANKS[rank] ?? rank} of ${suit.name}`}>
+      {rank === 'T' ? '10' : rank}
+      <span>{suit.symbol}</span>
+    </li>
+  );
+}
+
+function Hand({ name, cards, note }: { name: string; cards: readonly VisibleCard[]; note?: string }) {
+  return (
+    <div className="hand">
+      <p>
+        {name}
+        {note && <span className="muted"> · {note}</span>}
+      </p>
+      <ul className="cards" aria-label={`${name}: cards`}>
+        {cards.map((card, i) => (
+          <Card key={i} card={card} />
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function Board({ view, canMove, move, nameOf }: Props) {
+  const { hand, hands, dealer, order, seats, history } = view.state;
+  const lastHand = history.at(-1);
+  const act = (action: BlackjackMove['action']) => (canMove ? () => move({ action }) : undefined);
+  return (
+    <>
+      {view.status === 'active' && (
+        <section className="table">
+          <h2>
+            Hand {hand} of {hands}
+          </h2>
+          <Hand name="Dealer" cards={dealer} />
+          {order.map((player) => {
+            const { cards, status } = seats[player]!;
+            return <Hand key={player} name={nameOf(player)} cards={cards} note={STATUSES[status]} />;
+          })}
+          {view.you !== null && (
+            <div className="buttons">
+              <button type="button" className="primary" aria-disabled={!canMove} onClick={act('hit')}>
+                Hit
+              </button>
+              <button type="button" aria-disabled={!canMove} onClick={act('stand')}>
+                Stand
+              </button>
+            </div>
+          )}
+        </section>
+      )}
+      {lastHand && <Result result={lastHand} order={order} nameOf={nameOf} />}
+    </>
+  );
+}
+
+const signed = (points: number) => (points > 0 ? `+${points}` : `${points}`);
+
+function Result({ result, order, nameOf }: { result: HandResult; order: readonly string[] } & Pick<Props, 'nameOf'>) {
+  return (
+    <section className="table result">
+      <h2>Hand {result.hand} result</h2>
+      <Hand name="Dealer" cards={result.dealer} />
+      {order.map((player) => {
+        const { cards, points } = result.players[player]!;
+        return <Hand key={player} name={nameOf(player)} cards={cards} note={`${signed(points)} points`} />;
+      })}
+    </section>
+  );
+}
+
+export const blackjackUi = defineGameUi<BlackjackView, BlackjackMove>({
+  title: 'Blackjack',
+  summary:
+    'Get closer to 21 than the dealer without going over. Your first two cards are hidden from the other players. A blackjack scores 3, a win 2 and a loss −2, and the highest score after the last hand wins.',
+  Board,
+  playerNote: (state, player) => `score ${state.seats[player]!.score}`,
+});

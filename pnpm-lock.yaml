@@ -245,6 +245,9 @@ importers:
       '@gs/game-battleship':
         specifier: workspace:*
         version: link:../../games/battleship
+      '@gs/game-blackjack':
+        specifier: workspace:*
+        version: link:../../games/blackjack
       '@gs/game-checkers':
         specifier: workspace:*
         version: link:../../games/checkers
