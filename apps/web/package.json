@@ -17,6 +17,7 @@
     "@gs/game-connect-four": "workspace:*",
     "@gs/game-liars-dice": "workspace:*",
     "@gs/game-tic-tac-toe": "workspace:*",
+    "@gs/game-undercut": "workspace:*",
     "@gs/react": "workspace:*",
     "@gs/sdk": "workspace:*",
     "react": "19.1.10",

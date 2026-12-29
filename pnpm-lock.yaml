@@ -260,6 +260,9 @@ importers:
       '@gs/game-tic-tac-toe':
         specifier: workspace:*
         version: link:../../games/tic-tac-toe
+      '@gs/game-undercut':
+        specifier: workspace:*
+        version: link:../../games/undercut
       '@gs/react':
         specifier: workspace:*
         version: link:../../packages/react
