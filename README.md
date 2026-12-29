@@ -26,6 +26,7 @@ pnpm run db:up      # local Postgres in Docker (db:down stops it, db:reset also 
 | `packages/server` (`@gs/server`) | Engine (`core/`) + HTTP/SSE transport on [Hono](https://hono.dev) (`http/`) | `@gs/sdk`, `hono`, `@hono/node-server`, `pino`                                      |
 | `packages/store-postgres`        | `GameStore` that keeps games in Postgres                                    | `@gs/server`, `@gs/sdk`, `pg`                                                       |
 | `packages/client` (`@gs/client`) | Generic fetch/SSE client                                                    | `@gs/sdk`                                                                           |
+| `packages/react` (`@gs/react`)   | React hooks for a web UI: seats, live view, moves, countdown                | `@gs/client`, `@gs/sdk`, `react`                                                    |
 | `games/*`                        | POC games, one package each                                                 | `@gs/sdk`; some also use `immer`, or `@gs/client` for a CLI demo (a dev dependency) |
 | `apps/dev-server`                | Wires games into the server; load test in `bench/`                          | `@gs/server`, `@gs/store-postgres`, the games, `pino`, `pino-pretty`                |
 | `apps/tic-tac-toe-web`           | Experimental React UI for tic-tac-toe (Vite; `pnpm run dev:web`)            | `@gs/client`, `@gs/sdk`, the game's types, `react`, `react-dom`                     |
