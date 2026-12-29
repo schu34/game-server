@@ -193,6 +193,9 @@ importers:
       '@gs/game-blackjack':
         specifier: workspace:*
         version: link:../../games/blackjack
+      '@gs/game-checkers':
+        specifier: workspace:*
+        version: link:../../games/checkers
       '@gs/game-connect-four':
         specifier: workspace:*
         version: link:../../games/connect-four
@@ -283,6 +286,12 @@ importers:
       '@gs/client':
         specifier: workspace:*
         version: link:../../packages/client
+
+  games/checkers:
+    dependencies:
+      '@gs/sdk':
+        specifier: workspace:*
+        version: link:../../packages/sdk
 
   games/connect-four:
     dependencies:
