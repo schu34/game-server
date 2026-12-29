@@ -94,6 +94,23 @@ describe('checkers moves', () => {
 });
 
 describe('checkers rules', () => {
+  it('has no time limit unless configured', () => {
+    assert.equal(checkers.deadline!(start()), null);
+  });
+
+  it('tells apart two routes between the same squares', () => {
+    const state = position(board('...b....', '..r.r...', '', '..r.r...'));
+    assert.deepEqual(move(state, '03 21 43').board, board('', '....r...', '', '....r...', '...b....'));
+    assert.deepEqual(move(state, '03 25 43').board, board('', '..r.....', '', '..r.....', '...b....'));
+  });
+
+  it('accepts the longest possible move, of nine jumps', () => {
+    const reds = '..r.r.r.';
+    const state = position(board('.B......', reds, '', reds, '', reds));
+    const after = move(state, '01 23 05 27 45 23 41 63 45 67');
+    assert.deepEqual(after.board, board('', '', '', '', '', '', '.......B'));
+  });
+
   it('starts with twelve men each, and black to move', () => {
     const state = start();
     assert.deepEqual(
@@ -122,7 +139,8 @@ describe('checkers rules', () => {
       { path: [from, null] },
       { path: [from, { row: 3 }] },
       { path: [from, { row: 3, column: 8 }] },
-      { path: Array(14).fill(from) },
+      { path: new Array(2) },
+      { path: Array(11).fill(from) },
     ]) {
       assert.equal(checkers.parseMove(bad, state, 'a').ok, false, JSON.stringify(bad));
     }
@@ -142,9 +160,9 @@ describe('checkers rules', () => {
       assert.equal(errorFor(start(), text), 'That piece cannot move there', text);
     }
     const jumpable = position(board('..b.....', '...r....', '........', '...r....'));
-    assert.equal(errorFor(jumpable, '02 11'), 'You must capture when you can');
+    assert.equal(errorFor(jumpable, '02 11'), 'You must make one of the available captures');
     assert.match(errorFor(jumpable, '02 24')!, /keep jumping/);
-    assert.equal(errorFor(jumpable, '02 24 42 60'), 'You must capture when you can');
+    assert.equal(errorFor(jumpable, '02 24 42 60'), 'You must make one of the available captures');
     assert.equal(errorFor(jumpable, '02 24 42'), null);
   });
 
@@ -170,6 +188,13 @@ describe('checkers rules', () => {
       '76 65',
     );
     assert.deepEqual(legal(state.board, 'red'), []);
+    assert.deepEqual(checkers.outcome(state), { winners: ['a'] });
+  });
+
+  it('is won, not drawn, by blocking the other player with the 80th quiet move', () => {
+    const blocked = position(board('........', '..b.....', '.b......', 'r.......', '', '', '', '......B.'));
+    const state = move({ ...blocked, quietMoves: MAX_QUIET_MOVES - 1 }, '76 65');
+    assert.equal(state.quietMoves, MAX_QUIET_MOVES);
     assert.deepEqual(checkers.outcome(state), { winners: ['a'] });
   });
 

@@ -147,9 +147,9 @@ function outcome(state: CheckersState): Outcome | null {
 
 function parsePath(input: unknown): Result<Cell[]> {
   const { path } = fieldsOf(input);
-  const cells = Array.isArray(path) ? path.map(fieldsOf) : [];
-  // The longest possible move takes all twelve pieces.
-  if (cells.length < 2 || cells.length > 13) {
+  const cells = Array.isArray(path) ? Array.from(path, fieldsOf) : [];
+  // The longest possible move is nine jumps.
+  if (cells.length < 2 || cells.length > 10) {
     return err('Move must be { "path": [{ "row": n, "column": n }, …] }, with every square from start to end');
   }
   const parsed: Cell[] = [];
@@ -201,7 +201,7 @@ export const checkers = defineTurnBasedGame<CheckersState, CheckersMove, Config>
         ? ok({ path: path.value })
         : err('That piece can keep jumping, so it must: send the whole path');
     }
-    return err(isCapture(legal[0]!) ? 'You must capture when you can' : 'That piece cannot move there');
+    return err(isCapture(legal[0]!) ? 'You must make one of the available captures' : 'That piece cannot move there');
   },
 
   legalMoves: ({ board, colors }, player) => legalPaths(board, colors[player]!).map((path): CheckersMove => ({ path })),
