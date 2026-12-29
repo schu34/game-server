@@ -55,10 +55,16 @@ describe("liar's dice rolls", () => {
 });
 
 describe("liar's dice rules", () => {
+  it('is for two to six players', () => {
+    assert.deepEqual([liarsDice.minPlayers, liarsDice.maxPlayers], [2, 6]);
+  });
+
   it('validates config', () => {
     assert.deepEqual(unwrap(liarsDice.parseConfig(undefined)), { dice: 5, onesWild: true, turnTimeMs: null });
-    const config = { dice: 2, onesWild: false, turnTimeMs: 1000 };
-    assert.deepEqual(unwrap(liarsDice.parseConfig(config)), config);
+    for (const dice of [1, 10]) {
+      const config = { dice, onesWild: false, turnTimeMs: 1000 };
+      assert.deepEqual(unwrap(liarsDice.parseConfig(config)), config);
+    }
     for (const bad of [
       { dice: 0 },
       { dice: 11 },

@@ -6,8 +6,8 @@
  * the same number of a higher face. Ones are wild and count as every face, unless the config says otherwise.
  *
  * Instead of bidding, a player can call the last bidder a liar. Every die is then revealed. If the bid
- * was true, the caller loses a die; if not, the bidder does. The loser starts the next round. A player with no
- * dice left is out, and the last player with dice wins.
+ * was true, the caller loses a die; if not, the bidder does. The loser starts the next round, or the next player
+ * if the loser is out. A player with no dice left is out, and the last player with dice wins.
  *
  * A player who runs out of time calls the last bidder a liar, or makes the lowest bid if there is no bid yet.
  *
