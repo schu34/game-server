@@ -99,7 +99,13 @@ export function countFace(dice: Dice, face: number, onesWild: boolean): number {
     .filter((die) => die === face || (onesWild && die === 1)).length;
 }
 
-const diceInPlay = (state: LiarsDiceState) => Object.values(state.diceLeft).reduce((sum, n) => sum + n, 0);
+/** The most dice anyone can bid. */
+export const diceInPlay = ({ diceLeft }: Pick<LiarsDiceState, 'diceLeft'>): number =>
+  Object.values(diceLeft).reduce((sum, n) => sum + n, 0);
+
+/** Is this bid high enough to follow `last`? Any bid can come first. */
+export const beats = (bid: Omit<Bid, 'player'>, last: Bid | undefined): boolean =>
+  !last || bid.quantity > last.quantity || (bid.quantity === last.quantity && bid.face > last.face);
 
 /** The next player after `player` who still has dice. That is `player` again if nobody else does. */
 const nextWithDice = ({ order, diceLeft }: LiarsDiceState, player: PlayerId): PlayerId =>
@@ -136,8 +142,7 @@ function parseBid(quantity: unknown, face: unknown, state: LiarsDiceState): Resu
   if (!isIntegerInRange(quantity, 1, most)) {
     return err(`quantity must be an integer from 1 to ${most}, the number of dice in play`);
   }
-  const last = state.bids.at(-1);
-  if (last && (quantity < last.quantity || (quantity === last.quantity && face <= last.face))) {
+  if (!beats({ quantity, face }, state.bids.at(-1))) {
     return err('A bid must have a higher quantity than the last one, or the same quantity of a higher face');
   }
   return ok({ action: 'bid', quantity, face });
