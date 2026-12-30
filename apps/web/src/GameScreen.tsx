@@ -4,6 +4,7 @@ import type { GameTypeInfo, GameView, Json } from '@gs/sdk';
 import type { GameUi } from './game-ui.ts';
 import { games } from './games.ts';
 import { NameInput, rememberName } from './NameInput.tsx';
+import { settingsOf } from './options.ts';
 import { server, useGameTypes } from './server.ts';
 import { nameOf, statusOf } from './status.ts';
 
@@ -32,6 +33,7 @@ export function GameScreen({ gameId }: { gameId: string }) {
       <h1>{ui.title}</h1>
       <section className="card">
         <Players view={view} ui={ui} />
+        {type?.options && <p className="muted">{settingsOf(type.options, view.config).join(' · ')}</p>}
         <div className="status-line">
           <p className={waitingForMe ? 'status my-turn' : 'status'} role="status">
             {status}
