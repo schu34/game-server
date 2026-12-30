@@ -32,6 +32,8 @@ export type ConnectFourState = TimedState & {
   discs: { [player: PlayerId]: Disc };
   /** Whose turn it is. Once the game is over, whoever would have been next. */
   turn: PlayerId;
+  /** Its disc is the top one in that column. */
+  lastMove: ConnectFourMove | null;
   turnTimeMs: number | null;
   /** The player who ran out of time, and so lost. */
   timedOut: PlayerId | null;
@@ -88,6 +90,7 @@ export const connectFour = defineTurnBasedGame<ConnectFourState, ConnectFourMove
       columns: Array.from({ length: COLUMNS }, () => []),
       discs: { [first]: 'red', [second]: 'yellow' },
       turn: first,
+      lastMove: null,
       turnTimeMs: config.turnTimeMs,
       turnEndsAt: null,
       timedOut: null,
@@ -107,7 +110,7 @@ export const connectFour = defineTurnBasedGame<ConnectFourState, ConnectFourMove
   applyMove(state, move, player) {
     const columns = state.columns.map((column, x) => (x === move.column ? [...column, state.discs[player]!] : column));
     const turn = nextPlayer(Object.keys(state.discs), player);
-    return ok({ ...state, columns, turn });
+    return ok({ ...state, columns, turn, lastMove: move });
   },
 
   turn: (state) => state.turn,
