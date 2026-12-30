@@ -138,9 +138,11 @@ weaken a failing test to get there; fix the cause, or say plainly that you could
    `return`. If a player's options are few enough to list, implement `legalMoves` too (see `games/connect-four`), so that
    clients needn't know the rules. `startGame` and `playMove` then check in your tests that `parseMove`
    accepts every move listed; they can't tell if one is missing. (`defineSimultaneousGame` doesn't have it.)
-5. **Declare config honestly.** Implement `parseConfig` with `parseOptions`, which fills in your defaults and rejects
-   options you didn't name, then check each value. If the game takes no config, use `noConfig`. Everyone can see the config,
-   spectators included.
+5. **Declare config honestly.** Describe the options with `defineOptions`, which makes `options`, for clients to show, and
+   `parseConfig`, which checks a config and fills in your defaults (see `games/liars-dice`). If some options can't go
+   together, call that `parseConfig` in your own, then check the rest. If an option isn't an integer, a boolean or a time
+   limit, write `parseConfig` by hand, and leave out `options`. If the game takes no config, use `noConfig`. Everyone can
+   see the config, spectators included.
 6. **Hidden information needs `view`.** If any player shouldn't see part of the state (hands, secret
    picks, pending decisions), implement `view(state, viewer)` and test it for another player _and_
    for a spectator (`viewer === null`). The default view exposes everything. `activePlayers` is
@@ -159,7 +161,7 @@ weaken a failing test to get there; fix the cause, or say plainly that you could
    - The move is secret, or part of it is → never show it as it is. `view` must hide it or leave it out.
 
 7. **Decide what happens when a player stops responding.** Without a time limit, the game waits for them forever.
-   Take the limit from the config, checked with `isValidTimeLimit`.
+   Take the limit from the config, as a `timeLimit` option.
    - With `defineTurnBasedGame`, use `turnTimer`, and add `TimedState` to your state (see `games/tic-tac-toe`).
    - With `defineSimultaneousGame`, use `timeLimitMs`.
    - With `defineGame`, use `phaseTimer`, also with `TimedState`: it restarts the clock when `phase` changes.

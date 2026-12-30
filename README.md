@@ -61,6 +61,8 @@ A game is pure functions over JSON state (`GameDefinition<TState, TMove, TConfig
   must not give away anything they can't see
 - `parseConfig(input)` → validated config (`undefined` if none was sent); use `noConfig` if the game takes none. Every view
   has it as `config`, so that everyone can see the game's settings: it must not have secrets in it
+- `options?` → describes the options in the config: their types, limits, defaults and labels. `GET /game-types` sends it, so
+  that clients can make a form for a new game without knowing the game
 - `deadline?(state)` / `onDeadline?(state, { now })` → timing primitives (below)
 - `phase?(state)` → which turn or round it is, so late moves can be refused (below); only needed if several players
   can act at once, or someone can act out of turn
@@ -70,10 +72,10 @@ Register the game in `apps/dev-server/src/app.ts`.
 Helpers for writing and testing games:
 
 - `fieldsOf(input)` from `@gs/sdk` gives the fields of an untrusted move, as `unknown`
-- `parseOptions(input, defaults)` from `@gs/sdk` does the same for a config: it fills in the options that were left out,
-  and rejects any that aren't in `defaults`
+- `defineOptions({ … })` from `@gs/sdk` makes both `options` and `parseConfig` from a description of the options, which can be
+  integers, booleans and time limits. `ConfigOf` gives the config's type. `parseConfig` fills in the options that were left
+  out, and rejects any that aren't described
 - `isIntegerInRange(value, min, max?)` from `@gs/sdk` checks an untrusted number, and narrows its type
-- `isValidTimeLimit(value)` from `@gs/sdk` checks a time limit in a config: a positive integer (ms), or null for none
 - `nextPlayer(order, player, canPlay?)` from `@gs/sdk` says whose turn is next, skipping players who can't play
 - `seededRandom(seed, ...scope)` from `@gs/sdk/random` rolls and shuffles, always the same way for the same seed and scope
 - `startGame`, `playMove` and `unwrap` from `@gs/sdk/testing` run a game in a test much as the server would, but
@@ -176,7 +178,7 @@ Player keys are issued once at join time; send them as `Authorization: Bearer <k
 
 | Request                                         | Auth     |                                                                                                                    |
 | ----------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------ |
-| `GET /game-types`                               |          | registered games                                                                                                   |
+| `GET /game-types`                               |          | registered games, with player limits and options                                                                   |
 | `POST /games` `{type, config?}`                 |          | create (lobby); 400 if the game rejects the config                                                                 |
 | `POST /games/:id/players` `{name}`              |          | join → `{playerId, key, game}`; auto-starts when full                                                              |
 | `POST /games/:id/start`                         | key      | start early (≥ minPlayers)                                                                                         |

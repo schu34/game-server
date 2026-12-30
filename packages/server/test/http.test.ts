@@ -82,13 +82,18 @@ async function moveNow(id: string, key: string, move: unknown) {
 }
 
 describe('HTTP API', () => {
-  it('lists game types', async () => {
+  it('lists game types, with the options of games that describe them', async () => {
     const { status, body } = await call('GET', '/game-types');
     assert.equal(status, 200);
-    assert.deepEqual(
-      body.gameTypes.map((g: { type: string }) => g.type),
-      ['counter', 'secret-pick'],
-    );
+    assert.deepEqual(body.gameTypes, [
+      { type: 'counter', minPlayers: 2, maxPlayers: 3 },
+      {
+        type: 'secret-pick',
+        minPlayers: 2,
+        maxPlayers: 4,
+        options: { rounds: { type: 'integer', label: 'Rounds', min: 1, max: 9, default: 2 } },
+      },
+    ]);
   });
 
   it('plays a full game with correct status codes', async () => {

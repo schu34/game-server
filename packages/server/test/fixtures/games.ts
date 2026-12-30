@@ -2,7 +2,7 @@
  * Test-only games. The server's tests deliberately don't use any real game package,
  * which keeps the server honest about being game-agnostic.
  */
-import { defineGame, defineTurnBasedGame, err, notYourTurn, ok, type PlayerId } from '@gs/sdk';
+import { defineGame, defineOptions, defineTurnBasedGame, err, notYourTurn, ok, type PlayerId } from '@gs/sdk';
 
 // --- Sequential: players take turns adding 1-3; whoever reaches the target wins. ---------
 // With `turnTimeMs`, a player who runs out of time has their turn skipped (timing primitives).
@@ -66,12 +66,7 @@ export const secretPickGame = defineGame<SecretPickState, SecretPickMove, { roun
   type: 'secret-pick',
   minPlayers: 2,
   maxPlayers: 4,
-  parseConfig: (input) => {
-    const rounds = (input as { rounds?: unknown } | undefined)?.rounds ?? 2;
-    return Number.isInteger(rounds) && (rounds as number) > 0
-      ? ok({ rounds: rounds as number })
-      : err('rounds must be a positive integer');
-  },
+  ...defineOptions({ rounds: { type: 'integer', label: 'Rounds', min: 1, max: 9, default: 2 } }),
   setup: ({ players, config }) => ({
     players,
     rounds: config.rounds,

@@ -9,6 +9,7 @@
  * check them against `Json`.
  */
 
+import type { Options } from './options.ts';
 import { withPhaseTimer, type PhaseTimer, type TimedState } from './phase-timer.ts';
 
 /** Any JSON value. Read-only, so code that handles a value of unknown shape can't change it by accident. */
@@ -66,9 +67,15 @@ export interface GameDefinition<TState extends Json = Json, TMove extends Json =
 
   /**
    * Validate untrusted config from the create-game request (`undefined` when none was sent).
-   * Games without config can use `noConfig`. The result is sent to everyone, spectators included: don't put secrets in it.
+   * `defineOptions` makes it from a description of the options, and games without config can use `noConfig`. The result is sent to everyone, spectators included: don't put secrets in it.
    */
   parseConfig(input: unknown): Result<TConfig>;
+
+  /**
+   * Describes what `parseConfig` accepts, so that clients can offer the choices without knowing the game. The server only
+   * passes it on. Use `defineOptions` for both, so that they agree.
+   */
+  options?: Options;
 
   /** Build the initial state once the game starts. */
   setup(ctx: SetupContext<TConfig>): TState;
@@ -235,7 +242,13 @@ export type GameView<TState extends Json = Json, TMove extends Json = Json> =
 
 export type JoinResponse = { playerId: PlayerId; key: string; game: GameView };
 
-export type GameTypeInfo = { type: string; minPlayers: number; maxPlayers: number };
+export type GameTypeInfo = {
+  type: string;
+  minPlayers: number;
+  maxPlayers: number;
+  /** The options its config takes. Left out by games that don't describe them, or take none. */
+  options?: Options;
+};
 
 /**
  * Error codes the server can return. An object rather than a TS `enum`, because enums
@@ -256,6 +269,7 @@ export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];
 
 export type ErrorResponse = { error: { code: ErrorCode; message: string } };
 
+export * from './options.ts';
 export type { PhaseTimer, TimedState } from './phase-timer.ts';
 export * from './simultaneous.ts';
 export * from './turn-based.ts';
