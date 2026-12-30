@@ -1,6 +1,10 @@
 import type { ReactNode } from 'react';
 import { usePhaseState } from '@gs/react';
 import {
+  canPlace,
+  sameCell,
+  SHIP_NAMES,
+  shipAt,
   SHIPS,
   SIZE,
   type BattleshipMove,
@@ -13,7 +17,7 @@ import {
 import type { PlayerId } from '@gs/sdk';
 import { BoardGrid } from '../../BoardGrid.tsx';
 import { defineGameUi, type BoardProps } from '../../game-ui.ts';
-import { canPlace, randomFleet, sameCell, shipAt, SHIP_NAMES } from './fleet.ts';
+import { randomFleet } from './fleet.ts';
 import './battleship.css';
 
 type Props = BoardProps<BattleshipView, BattleshipMove>;
