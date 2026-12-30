@@ -22,7 +22,7 @@ pnpm run db:up      # local Postgres in Docker (db:down stops it, db:reset also 
 
 | Package                          | Purpose                                                                     | Depends on                                                                          |
 | -------------------------------- | --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| `packages/sdk` (`@gs/sdk`)       | Game contract + wire types                                                  | nothing                                                                             |
+| `packages/sdk` (`@gs/sdk`)       | Game contract + wire types                                                  | `@noble/hashes`                                                                     |
 | `packages/server` (`@gs/server`) | Engine (`core/`) + HTTP/SSE transport on [Hono](https://hono.dev) (`http/`) | `@gs/sdk`, `hono`, `@hono/node-server`, `pino`                                      |
 | `packages/store-postgres`        | `GameStore` that keeps games in Postgres                                    | `@gs/server`, `@gs/sdk`, `pg`                                                       |
 | `packages/client` (`@gs/client`) | Generic fetch/SSE client                                                    | `@gs/sdk`                                                                           |
