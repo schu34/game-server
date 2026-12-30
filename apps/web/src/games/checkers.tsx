@@ -9,7 +9,7 @@ const PIECE_NAMES: { [piece in Piece]: string } = { b: 'black man', r: 'red man'
 const sameCell = (a: Cell | undefined, b: Cell) => a?.row === b.row && a.column === b.column;
 
 function Board({ view, canMove, move }: BoardProps<CheckersState, CheckersMove>) {
-  const { board, colors } = view.state;
+  const { board, colors, lastMove } = view.state;
   /** The squares chosen so far for this move, starting with the piece's own. */
   const [path, setPath] = usePhaseState<readonly Cell[]>(view.phase, []);
   const legalMoves = canMove ? (view.legalMoves ?? []) : [];
@@ -49,9 +49,10 @@ function Board({ view, canMove, move }: BoardProps<CheckersState, CheckersMove>)
           const cell = { row: at(displayRow), column: at(displayColumn) };
           const piece = board[cell.row]![cell.column] ?? null;
           const chosen = path.some((other) => sameCell(other, cell));
+          const moved = lastMove?.path.some((other) => sameCell(other, cell));
           const action = onClick(cell);
           return {
-            label: `${piece ? PIECE_NAMES[piece] : 'empty'}${chosen ? ', chosen' : ''}${action ? ', available' : ''}`,
+            label: `${piece ? PIECE_NAMES[piece] : 'empty'}${moved ? ', last move' : ''}${chosen ? ', chosen' : ''}${action ? ', available' : ''}`,
             content: piece && (
               <span className={`piece ${piece.toLowerCase() === 'b' ? 'black' : 'red'}`}>
                 {piece === piece.toUpperCase() && '♛'}
@@ -59,6 +60,7 @@ function Board({ view, canMove, move }: BoardProps<CheckersState, CheckersMove>)
             ),
             className: [
               (cell.row + cell.column) % 2 === 1 ? 'dark' : 'light',
+              moved ? 'moved' : '',
               chosen ? 'chosen' : '',
               action ? 'available' : '',
             ].join(' '),
