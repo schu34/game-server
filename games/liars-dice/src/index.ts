@@ -25,6 +25,7 @@ import {
   type ConfigOf,
   type PlayerId,
   type Result,
+  type Seed,
   type TimedState,
 } from '@gs/sdk';
 import { seededRandom } from '@gs/sdk/random';
@@ -58,7 +59,7 @@ export type RoundResult = {
 
 export type LiarsDiceState = TimedState & {
   /** Secret: every later roll comes from it. */
-  seed: string;
+  seed: Seed;
   onesWild: boolean;
   turnTimeMs: number | null;
   /** 1-based. Stays at the last round once the game is over. */
@@ -82,7 +83,7 @@ export type LiarsDiceView = Omit<LiarsDiceState, 'seed' | 'dice' | 'turnEndsAt'>
 };
 
 /** One player's dice for a round, always the same for the same seed. */
-export function roll(seed: string, round: number, player: PlayerId, count: number): number[] {
+export function roll(seed: Seed, round: number, player: PlayerId, count: number): number[] {
   const random = seededRandom(seed, 'dice', round, player);
   return Array.from({ length: count }, () => random.integer(1, FACES)).sort((a, b) => a - b);
 }

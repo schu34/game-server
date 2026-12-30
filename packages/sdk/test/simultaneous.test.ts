@@ -10,7 +10,7 @@ import {
   type SimultaneousState,
   type SimultaneousView,
 } from '../src/index.ts';
-import { unwrap } from '../src/testing.ts';
+import { testSeed, unwrap } from '../src/testing.ts';
 
 // Each round every (non-eliminated) player picks a number; it's added to their total.
 type SumState = {
@@ -47,7 +47,7 @@ function sumGame(options: { allowRevision?: boolean; timeLimitMs?: number } = {}
 
 type State = SimultaneousState<SumState, number>;
 const start = (game: ReturnType<typeof sumGame>, players = ['a', 'b', 'c'], now = 1000) =>
-  game.setup({ players, config: null, seed: 's', now });
+  game.setup({ players, config: null, seed: testSeed('s'), now });
 
 /** Parse then apply, the way the server does. */
 function decide(game: ReturnType<typeof sumGame>, state: State, player: string, n: unknown, now = 1000): Result<State> {

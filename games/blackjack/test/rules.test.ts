@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { playMove, startGame, unwrap } from '@gs/sdk/testing';
+import { playMove, startGame, testSeed, unwrap } from '@gs/sdk/testing';
 import {
   blackjack,
   deal,
@@ -24,7 +24,7 @@ function start(players: string[], config: unknown = { hands: 1 }, seed = 'seed')
  */
 function dealt(players: string[], deck: string, config: unknown = { hands: 1 }): BlackjackState {
   const fresh: BlackjackState = {
-    seed: 'seed',
+    seed: testSeed('seed'),
     hands: unwrap(blackjack.parseConfig(config)).hands,
     hand: 1,
     deck: [],
@@ -73,11 +73,11 @@ describe('blackjack cards', () => {
   });
 
   it('shuffles all 52 cards, the same way for the same seed and hand', () => {
-    const deck = shuffledDeck('s', 1);
+    const deck = shuffledDeck(testSeed('s'), 1);
     assert.equal(new Set(deck).size, 52);
-    assert.deepEqual(shuffledDeck('s', 1), deck);
-    assert.notDeepEqual(shuffledDeck('s', 2), deck);
-    assert.notDeepEqual(shuffledDeck('t', 1), deck);
+    assert.deepEqual(shuffledDeck(testSeed('s'), 1), deck);
+    assert.notDeepEqual(shuffledDeck(testSeed('s'), 2), deck);
+    assert.notDeepEqual(shuffledDeck(testSeed('t'), 1), deck);
     assert.deepEqual(start(['a', 'b']), start(['a', 'b']));
   });
 });
@@ -152,7 +152,7 @@ describe('blackjack rules', () => {
     assert.equal(state.history.length, 1);
     assert.equal(state.history[0]!.players.a!.points, 2);
     const inPlay = [...state.deck, ...state.dealer, ...Object.values(state.seats).flatMap((s) => s.cards)];
-    assert.deepEqual([...inPlay].sort(), shuffledDeck('seed', 2).sort());
+    assert.deepEqual([...inPlay].sort(), shuffledDeck(testSeed('seed'), 2).sort());
   });
 
   it('always finishes, with the maximum number of players hitting until they bust', () => {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { playMove, startGame, unwrap } from '@gs/sdk/testing';
+import { playMove, startGame, testSeed, unwrap } from '@gs/sdk/testing';
 import {
   countFace,
   liarsDice,
@@ -36,15 +36,15 @@ const TABLE: Dice = { a: [1, 4], b: [2, 4], c: [3, 6] };
 
 describe("liar's dice rolls", () => {
   it('rolls the same dice for the same seed, round and player, and different ones otherwise', () => {
-    const dice = roll('s', 1, 'a', 10);
-    assert.deepEqual(roll('s', 1, 'a', 10), dice);
-    assert.notDeepEqual(roll('t', 1, 'a', 10), dice);
-    assert.notDeepEqual(roll('s', 2, 'a', 10), dice);
-    assert.notDeepEqual(roll('s', 1, 'b', 10), dice);
+    const dice = roll(testSeed('s'), 1, 'a', 10);
+    assert.deepEqual(roll(testSeed('s'), 1, 'a', 10), dice);
+    assert.notDeepEqual(roll(testSeed('t'), 1, 'a', 10), dice);
+    assert.notDeepEqual(roll(testSeed('s'), 2, 'a', 10), dice);
+    assert.notDeepEqual(roll(testSeed('s'), 1, 'b', 10), dice);
   });
 
   it('rolls faces from 1 to 6', () => {
-    assert.deepEqual([...new Set(roll('s', 1, 'a', 200))], [1, 2, 3, 4, 5, 6]);
+    assert.deepEqual([...new Set(roll(testSeed('s'), 1, 'a', 200))], [1, 2, 3, 4, 5, 6]);
   });
 
   it('counts ones as every face only when they are wild', () => {
@@ -130,7 +130,7 @@ describe("liar's dice rules", () => {
     assert.equal(state.turn, 'b');
     assert.deepEqual(state.bids, []);
     for (const [player, left] of Object.entries(state.diceLeft)) {
-      assert.deepEqual(state.dice[player], roll('seed', 2, player, left));
+      assert.deepEqual(state.dice[player], roll(testSeed('seed'), 2, player, left));
     }
   });
 

@@ -5,6 +5,7 @@
  */
 import { sha256 } from '@noble/hashes/sha2.js';
 import { createView, utf8ToBytes } from '@noble/hashes/utils.js';
+import type { Seed } from './index.ts';
 import { isIntegerInRange } from './validate.ts';
 
 export type SeededRandom = {
@@ -23,10 +24,11 @@ export type SeededRandom = {
  *
  * Keep only `setup`'s `seed` in your state. Don't put the generator itself there: it isn't JSON.
  *
- * THE SEED IS SECRET. Anyone who has it can work out every roll and card, so leave it out of `view`. The results
+ * THE SEED IS SECRET. Anyone who has it can work out every roll and card, so leave it out of `view`. The scope needn't be:
+ * clients can read the game's code, so assume that they know it. The results
  * themselves are safe to show: they reveal nothing about the seed or about other results.
  */
-export function seededRandom(seed: string, ...scope: (string | number)[]): SeededRandom {
+export function seededRandom(seed: Seed, ...scope: (string | number)[]): SeededRandom {
   // JSON turns NaN and Infinity into null, so a bug in the scope would repeat the same results unnoticed.
   if (!scope.every((part) => typeof part === 'string' || Number.isFinite(part))) {
     throw new RangeError(`A scope can only have strings and finite numbers, not ${scope.join(', ')}`);

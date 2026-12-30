@@ -24,6 +24,7 @@ import {
   type Outcome,
   type PlayerId,
   type Result,
+  type Seed,
 } from '@gs/sdk';
 import { seededRandom } from '@gs/sdk/random';
 
@@ -50,7 +51,7 @@ export type HandResult = {
 
 export type BlackjackState = {
   /** Secret: every later deck is shuffled from it. */
-  seed: string;
+  seed: Seed;
   hands: number;
   /** 1-based number of the hand being played. */
   hand: number;
@@ -84,7 +85,7 @@ const RANKS = [...'A23456789TJQK'];
 const SUITS = [...'SHDC'];
 
 /** A full deck, shuffled the same way every time for the same seed and hand number. */
-export function shuffledDeck(seed: string, hand: number): Card[] {
+export function shuffledDeck(seed: Seed, hand: number): Card[] {
   const deck = SUITS.flatMap((suit) => RANKS.map((rank) => rank + suit));
   return seededRandom(seed, 'deck', hand).shuffle(deck);
 }

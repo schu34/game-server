@@ -1,12 +1,15 @@
 /** @gs/sdk/testing — for testing a game's rules directly, calling it as the server does. It doesn't check that states are
  * JSON, or refuse moves after a deadline: the server does. */
-import type { GameDefinition, Json, PlayerId, Result } from './index.ts';
+import type { GameDefinition, Json, PlayerId, Result, Seed } from './index.ts';
 
 /** The value of a successful result. Throws the error of a failed one. */
 export function unwrap<TValue>(result: Result<TValue>): TValue {
   if (!result.ok) throw new Error(result.error);
   return result.value;
 }
+
+/** A seed for calling a game's own functions in a test. In a real game, only the server makes one. */
+export const testSeed = (text: string): Seed => text as Seed;
 
 /** Parse the config (`undefined` for the defaults) and set up a game. Throws if the config is invalid. */
 export function startGame<TState extends Json, TMove extends Json, TConfig extends Json>(
@@ -15,7 +18,11 @@ export function startGame<TState extends Json, TMove extends Json, TConfig exten
   config?: unknown,
   { seed = 'seed', now = 0 }: { seed?: string; now?: number } = {},
 ): TState {
-  return checkState(game, game.setup({ players, config: unwrap(game.parseConfig(config)), seed, now }), players);
+  return checkState(
+    game,
+    game.setup({ players, config: unwrap(game.parseConfig(config)), seed: testSeed(seed), now }),
+    players,
+  );
 }
 
 /** Parse a move as a client would send it, apply it, and return the next state. Throws if the game rejects it. */
