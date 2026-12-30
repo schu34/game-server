@@ -397,6 +397,7 @@ export class GameManager {
     const base = {
       id: record.id,
       type: record.type,
+      config: record.config,
       version: record.version,
       players: record.players.map(({ id, name }) => ({ id, name })),
       outcome: record.outcome,

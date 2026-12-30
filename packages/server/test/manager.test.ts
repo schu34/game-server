@@ -158,6 +158,19 @@ describe('GameManager lifecycle (sequential game)', () => {
     await rejects(manager.get('missing'), ErrorCode.NOT_FOUND);
   });
 
+  it("shows a game's settings to everyone, from the lobby on, with the defaults filled in", async () => {
+    const { manager } = setup();
+    const { id, config } = await manager.create('counter', { target: 3 });
+    assert.deepEqual(config, { target: 3, turnTimeMs: null });
+    const { key } = await manager.join(id, 'Ann');
+    await manager.join(id, 'Ben');
+    await manager.start(id, key);
+    for (const view of [await manager.get(id), await manager.get(id, key)]) {
+      assert.equal(view.status, 'active');
+      assert.deepEqual(view.config, config);
+    }
+  });
+
   it('get() with a foreign key is rejected, not downgraded to spectator', async () => {
     const { manager } = setup();
     const game = await manager.create('counter');
