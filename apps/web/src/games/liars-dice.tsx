@@ -1,6 +1,6 @@
 import type { SubmitEvent } from 'react';
 import { usePhaseState } from '@gs/react';
-import type { LiarsDiceMove, LiarsDiceView, RoundResult } from '@gs/game-liars-dice';
+import { beats, diceInPlay, type LiarsDiceMove, type LiarsDiceView, type RoundResult } from '@gs/game-liars-dice';
 import { defineGameUi, type BoardProps } from '../game-ui.ts';
 import './liars-dice.css';
 
@@ -58,12 +58,12 @@ function Board({ view, canMove, move, nameOf }: Props) {
 }
 
 function Controls({ view, move }: Pick<Props, 'view' | 'move'>) {
-  const { bids, diceLeft } = view.state;
-  const last = bids.at(-1);
-  const diceInPlay = Object.values(diceLeft).reduce((sum, n) => sum + n, 0);
+  const last = view.state.bids.at(-1);
+  const most = diceInPlay(view.state);
   // Only a starting point, which is higher than the last bid whenever there are enough dice.
-  const suggestion = { quantity: Math.min((last?.quantity ?? 0) + 1, diceInPlay), face: last?.face ?? 2 };
+  const suggestion = { quantity: Math.min((last?.quantity ?? 0) + 1, most), face: last?.face ?? 2 };
   const [bid, setBid] = usePhaseState(view.phase, suggestion);
+  const allowed = bid.quantity >= 1 && bid.quantity <= most && beats(bid, last);
 
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -77,7 +77,7 @@ function Controls({ view, move }: Pick<Props, 'view' | 'move'>) {
         <input
           type="number"
           min={1}
-          max={diceInPlay}
+          max={most}
           required
           value={bid.quantity || ''}
           onChange={(event) => setBid({ ...bid, quantity: event.target.valueAsNumber || 0 })}
@@ -98,7 +98,7 @@ function Controls({ view, move }: Pick<Props, 'view' | 'move'>) {
           </label>
         ))}
       </fieldset>
-      <button type="submit" className="primary">
+      <button type="submit" className="primary" disabled={!allowed}>
         Bid {bid.quantity} × {bid.face}s
       </button>
       {last && (
@@ -106,6 +106,7 @@ function Controls({ view, move }: Pick<Props, 'view' | 'move'>) {
           Call liar
         </button>
       )}
+      {!allowed && <p className="muted">Bid more dice than the last bid, or as many of a higher face.</p>}
     </form>
   );
 }
