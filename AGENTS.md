@@ -144,6 +144,19 @@ weaken a failing test to get there; fix the cause, or say plainly that you could
    picks, pending decisions), implement `view(state, viewer)` and test it for another player _and_
    for a spectator (`viewer === null`). The default view exposes everything. `activePlayers` is
    public too, so don't leak secrets through it.
+
+   **Should you keep the last move?** Clients get only the latest state, and may miss some in between, so they can't work
+   out what just happened. The server doesn't send the last move either, because it may be secret. Ask whether a player
+   who looks away for one move can tell from the view what happened:
+   - No, because the position doesn't show it (a disc dropped among others, pieces that were taken) → add
+     `lastMove: Move | null` to your state, and set it in `applyMove` (see `games/checkers`).
+   - Yes, because the view already lists the moves (the bids in `games/liars-dice`, the shots in `games/battleship`) →
+     leave it out. The last one in the list is the last move.
+   - The result matters more than the move (a round is settled, hands are revealed) → keep the results in a `history`
+     instead (see `games/two-thirds`). `defineSimultaneousGame` games are always like this: the last move is only whoever
+     decided last.
+   - The move is secret, or part of it is → never show it as it is. `view` must hide it or leave it out.
+
 7. **Decide what happens when a player stops responding.** Without a time limit, the game waits for them forever.
    Take the limit from the config, checked with `isValidTimeLimit`.
    - With `defineTurnBasedGame`, use `turnTimer`, and add `TimedState` to your state (see `games/tic-tac-toe`).
