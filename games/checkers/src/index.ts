@@ -9,14 +9,14 @@
  * round for ever. With a time limit, running out of time loses the game.
  */
 import {
+  defineOptions,
   defineTurnBasedGame,
   err,
   fieldsOf,
   isIntegerInRange,
-  isValidTimeLimit,
   nextPlayer,
   ok,
-  parseOptions,
+  type ConfigOf,
   type Outcome,
   type PlayerId,
   type Result,
@@ -34,10 +34,10 @@ export type Piece = 'b' | 'r' | 'B' | 'R';
 export type Board = (Piece | null)[][];
 export type Cell = { row: number; column: number };
 
-export type Config = {
-  /** Time allowed per turn, or null for no limit. */
-  turnTimeMs: number | null;
-};
+const { options, parseConfig } = defineOptions({
+  turnTimeMs: { type: 'timeLimit', label: 'Time per turn' },
+});
+export type Config = ConfigOf<typeof options>;
 
 /** Every square the piece stands on, from where it starts to where it ends: more than two if it jumps several times. */
 export type CheckersMove = { path: Cell[] };
@@ -172,12 +172,8 @@ export const checkers = defineTurnBasedGame<CheckersState, CheckersMove, Config>
   minPlayers: 2,
   maxPlayers: 2,
 
-  parseConfig(input): Result<Config> {
-    const options = parseOptions(input, { turnTimeMs: null });
-    if (!options.ok) return options;
-    const { turnTimeMs } = options.value;
-    return isValidTimeLimit(turnTimeMs) ? ok({ turnTimeMs }) : err('turnTimeMs must be a positive integer or null');
-  },
+  options,
+  parseConfig,
 
   setup({ players, config }) {
     const [black, red] = players as [PlayerId, PlayerId];

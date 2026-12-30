@@ -17,13 +17,13 @@
  */
 import { produce } from 'immer';
 import {
+  defineOptions,
   defineSimultaneousGame,
   err,
   fieldsOf,
   isIntegerInRange,
-  isValidTimeLimit,
   ok,
-  parseOptions,
+  type ConfigOf,
   type Outcome,
   type PlayerId,
   type Result,
@@ -32,13 +32,12 @@ import {
 
 export const DECK: readonly number[] = [1, 2, 3, 4, 5, 6, 7, 8];
 export const ROUNDS_PER_CYCLE = 6;
-export const MAX_CYCLES = 5;
 
-export type Config = {
-  cycles: number;
-  /** Time limit for each pick and each play, in ms, or null to wait for everyone. */
-  decisionTimeMs: number | null;
-};
+const { options, parseConfig } = defineOptions({
+  cycles: { type: 'integer', label: 'Cycles', min: 1, max: 5, default: 3 },
+  decisionTimeMs: { type: 'timeLimit', label: 'Time per decision' },
+});
+export type Config = ConfigOf<typeof options>;
 
 /** A pick is two different cards from your hand; a play is one card from your revealed pair. */
 export type Decision = { pick: number[] } | { play: number };
@@ -87,19 +86,6 @@ export type UndercutState = SimultaneousState<UndercutGame, Decision>;
 export const cycleOf = (round: number) => Math.ceil(round / ROUNDS_PER_CYCLE);
 const totalRounds = (game: UndercutGame) => game.cycles * ROUNDS_PER_CYCLE;
 const playing = (game: UndercutGame) => Object.keys(game.seats).filter((p) => game.seats[p]!.status === 'playing');
-
-function parseConfig(input: unknown): Result<Config> {
-  const options = parseOptions(input, { cycles: 3, decisionTimeMs: null });
-  if (!options.ok) return options;
-  const { cycles, decisionTimeMs } = options.value;
-  if (!isIntegerInRange(cycles, 1, MAX_CYCLES)) {
-    return err(`cycles must be an integer from 1 to ${MAX_CYCLES}`);
-  }
-  if (!isValidTimeLimit(decisionTimeMs)) {
-    return err('decisionTimeMs must be a positive integer or null');
-  }
-  return ok({ cycles, decisionTimeMs });
-}
 
 /** The lowest card played by exactly one player wins; matched cards cancel out. */
 export function roundWinner(played: { [player: PlayerId]: number }): PlayerId | null {
@@ -209,6 +195,7 @@ export const undercut = defineSimultaneousGame<UndercutGame, Decision, Config>({
   type: 'undercut',
   minPlayers: 3,
   maxPlayers: 10,
+  options,
   parseConfig,
 
   setup: ({ players, config }) => ({

@@ -15,14 +15,14 @@
  */
 import { produce } from 'immer';
 import {
+  defineOptions,
   defineTurnBasedGame,
   err,
   fieldsOf,
   isIntegerInRange,
-  isValidTimeLimit,
   nextPlayer,
   ok,
-  parseOptions,
+  type ConfigOf,
   type PlayerId,
   type Result,
   type TimedState,
@@ -30,16 +30,13 @@ import {
 import { seededRandom } from '@gs/sdk/random';
 
 export const FACES = 6;
-export const MAX_DICE = 10;
 
-export type Config = {
-  /** How many dice each player starts with. */
-  dice: number;
-  /** Do ones count as every face? */
-  onesWild: boolean;
-  /** Time allowed per turn, or null for no limit. */
-  turnTimeMs: number | null;
-};
+const { options, parseConfig } = defineOptions({
+  dice: { type: 'integer', label: 'Dice each', min: 1, max: 10, default: 5 },
+  onesWild: { type: 'boolean', label: 'Ones are wild', default: true },
+  turnTimeMs: { type: 'timeLimit', label: 'Time per turn' },
+});
+export type Config = ConfigOf<typeof options>;
 
 export type LiarsDiceMove = { action: 'bid'; quantity: number; face: number } | { action: 'liar' };
 
@@ -165,19 +162,8 @@ export const liarsDice = defineTurnBasedGame<LiarsDiceState, LiarsDiceMove, Conf
   minPlayers: 2,
   maxPlayers: 6,
 
-  parseConfig(input): Result<Config> {
-    const options = parseOptions(input, { dice: 5, onesWild: true, turnTimeMs: null });
-    if (!options.ok) return options;
-    const { dice, onesWild, turnTimeMs } = options.value;
-    if (!isIntegerInRange(dice, 1, MAX_DICE)) {
-      return err(`dice must be an integer from 1 to ${MAX_DICE}`);
-    }
-    if (typeof onesWild !== 'boolean') return err('onesWild must be true or false');
-    if (!isValidTimeLimit(turnTimeMs)) {
-      return err('turnTimeMs must be a positive integer or null');
-    }
-    return ok({ dice, onesWild, turnTimeMs });
-  },
+  options,
+  parseConfig,
 
   setup({ players, config, seed }) {
     const state: LiarsDiceState = {

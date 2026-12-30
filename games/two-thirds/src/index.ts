@@ -8,24 +8,24 @@
  */
 import { produce } from 'immer';
 import {
+  defineOptions,
   defineSimultaneousGame,
   err,
   fieldsOf,
   isIntegerInRange,
-  isValidTimeLimit,
   ok,
-  parseOptions,
+  type ConfigOf,
   type Outcome,
   type PlayerId,
   type Result,
   type SimultaneousState,
 } from '@gs/sdk';
 
-export type Config = {
-  rounds: number;
-  /** Per-round time limit in ms, or null to wait for everyone. */
-  roundTimeMs: number | null;
-};
+const { options, parseConfig } = defineOptions({
+  rounds: { type: 'integer', label: 'Rounds', min: 1, max: 20, default: 3 },
+  roundTimeMs: { type: 'timeLimit', label: 'Time per round' },
+});
+export type Config = ConfigOf<typeof options>;
 
 export type RoundResult = {
   guesses: { [player: PlayerId]: number };
@@ -44,21 +44,6 @@ export type TwoThirdsGame = {
 };
 
 export type TwoThirdsState = SimultaneousState<TwoThirdsGame, number>;
-
-export const MAX_ROUNDS = 20;
-
-function parseConfig(input: unknown): Result<Config> {
-  const options = parseOptions(input, { rounds: 3, roundTimeMs: null });
-  if (!options.ok) return options;
-  const { rounds, roundTimeMs } = options.value;
-  if (!isIntegerInRange(rounds, 1, MAX_ROUNDS)) {
-    return err(`rounds must be an integer from 1 to ${MAX_ROUNDS}`);
-  }
-  if (!isValidTimeLimit(roundTimeMs)) {
-    return err('roundTimeMs must be a positive integer or null');
-  }
-  return ok({ rounds, roundTimeMs });
-}
 
 export function scoreRound(guesses: { [player: PlayerId]: number }, missing: PlayerId[]): RoundResult {
   const values = Object.values(guesses);
@@ -85,6 +70,7 @@ export const twoThirds = defineSimultaneousGame<TwoThirdsGame, number, Config>({
   minPlayers: 2,
   maxPlayers: 20,
   allowRevision: true,
+  options,
   parseConfig,
 
   setup: ({ players, config }) => ({

@@ -4,14 +4,14 @@
  * With a time limit, running out of time loses the game.
  */
 import {
+  defineOptions,
   defineTurnBasedGame,
   err,
   fieldsOf,
   isIntegerInRange,
-  isValidTimeLimit,
   nextPlayer,
   ok,
-  parseOptions,
+  type ConfigOf,
   type Outcome,
   type PlayerId,
   type Result,
@@ -23,8 +23,10 @@ export const ROWS = 6;
 
 export type Disc = 'red' | 'yellow';
 
-/** Time allowed per turn, or null for no limit. */
-export type Config = { turnTimeMs: number | null };
+const { options, parseConfig } = defineOptions({
+  turnTimeMs: { type: 'timeLimit', label: 'Time per turn' },
+});
+export type Config = ConfigOf<typeof options>;
 
 export type ConnectFourState = TimedState & {
   /** The discs in each column, left to right. Each column goes from the bottom up, and has no entry for an empty space. */
@@ -74,15 +76,8 @@ export const connectFour = defineTurnBasedGame<ConnectFourState, ConnectFourMove
   minPlayers: 2,
   maxPlayers: 2,
 
-  parseConfig(input): Result<Config> {
-    const options = parseOptions(input, { turnTimeMs: null });
-    if (!options.ok) return options;
-    const { turnTimeMs } = options.value;
-    if (!isValidTimeLimit(turnTimeMs)) {
-      return err('turnTimeMs must be a positive integer or null');
-    }
-    return ok({ turnTimeMs });
-  },
+  options,
+  parseConfig,
 
   setup({ players, config }) {
     const [first, second] = players as [PlayerId, PlayerId];

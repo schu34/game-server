@@ -9,14 +9,14 @@
  */
 import {
   defineGame,
+  defineOptions,
   err,
   fieldsOf,
   isIntegerInRange,
-  isValidTimeLimit,
   nextPlayer,
   notYourTurn,
   ok,
-  parseOptions,
+  type ConfigOf,
   type Outcome,
   type PlayerId,
   type Result,
@@ -36,10 +36,10 @@ export type Cell = { row: number; column: number };
 export type Placement = Cell & { direction: 'across' | 'down' };
 export type Fleet = { [ship in Ship]: Placement };
 
-export type Config = {
-  /** Time allowed to place the ships, and then for each shot. Null for no limit. */
-  turnTimeMs: number | null;
-};
+const { options, parseConfig } = defineOptions({
+  turnTimeMs: { type: 'timeLimit', label: 'Time to place ships, and for each shot' },
+});
+export type Config = ConfigOf<typeof options>;
 
 /** Place your whole fleet, or fire at a cell of the other player's board. */
 export type BattleshipMove = { ships: Fleet } | { fire: Cell };
@@ -178,15 +178,8 @@ export const battleship = defineGame<BattleshipState, BattleshipMove, Config>({
   minPlayers: 2,
   maxPlayers: 2,
 
-  parseConfig(input): Result<Config> {
-    const options = parseOptions(input, { turnTimeMs: null });
-    if (!options.ok) return options;
-    const { turnTimeMs } = options.value;
-    if (!isValidTimeLimit(turnTimeMs)) {
-      return err('turnTimeMs must be a positive integer or null');
-    }
-    return ok({ turnTimeMs });
-  },
+  options,
+  parseConfig,
 
   setup({ players, config }) {
     return {
