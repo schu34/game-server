@@ -4,7 +4,7 @@ import { defineGameUi, type BoardProps } from '../game-ui.ts';
 import './connect-four.css';
 
 function Board({ view, canMove, move }: BoardProps<ConnectFourState, ConnectFourMove>) {
-  const { columns } = view.state;
+  const { columns, lastMove } = view.state;
   const legalMoves = canMove ? (view.legalMoves ?? []) : [];
   return (
     <>
@@ -14,11 +14,13 @@ function Board({ view, canMove, move }: BoardProps<ConnectFourState, ConnectFour
         columns={columns.length}
         className="connect-four"
         square={(row, column) => {
-          const disc = columns[column]![ROWS - 1 - row]; // columns go from the bottom up
+          const height = ROWS - 1 - row; // columns go from the bottom up
+          const disc = columns[column]![height];
+          const last = lastMove?.column === column && height === columns[column]!.length - 1;
           const legal = legalMoves.find((option) => option.column === column);
           return {
-            label: disc ?? 'empty',
-            content: <span className={`disc ${disc ?? ''}`} />,
+            label: `${disc ?? 'empty'}${last ? ', last move' : ''}`,
+            content: <span className={`disc ${disc ?? ''} ${last ? 'last' : ''}`} />,
             onClick: legal && (() => move(legal)),
           };
         }}

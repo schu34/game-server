@@ -34,3 +34,7 @@
 .connect-four .yellow {
   background: #ffd23f;
 }
+
+.connect-four .last {
+  box-shadow: 0 0 0 4px #ffffff;
+}
