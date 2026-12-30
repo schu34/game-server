@@ -172,6 +172,8 @@ describe('checkers rules', () => {
     const after = move(before, '02 24 42');
     assert.deepEqual(before, copy);
     assert.deepEqual(checkers.activePlayers(after), ['b']);
+    assert.equal(before.lastMove, null);
+    assert.deepEqual(after.lastMove, { path: path('02 24 42') });
     assert.deepEqual(checkers.parseMove({ path: path('42 51') }, after, 'a'), notYourTurn());
   });
 
@@ -214,6 +216,7 @@ describe('checkers rules', () => {
     assert.equal(checkers.deadline!(state), 1400);
     const expired = checkers.onDeadline!(state, { now: 1400 });
     assert.deepEqual(checkers.outcome(expired), { winners: ['a'] });
+    assert.deepEqual(expired.lastMove, { path: path('21 30') }); // running out of time isn't a move
     assert.equal(checkers.deadline!(expired), null);
   });
 });

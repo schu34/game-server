@@ -47,6 +47,7 @@ export type CheckersState = TimedState & {
   colors: { [player: PlayerId]: Color };
   /** Whose turn it is. Once the game is over, whoever would have been next. */
   turn: PlayerId;
+  lastMove: CheckersMove | null;
   /** Moves since the last capture or move by a man. */
   quietMoves: number;
   turnTimeMs: number | null;
@@ -184,6 +185,7 @@ export const checkers = defineTurnBasedGame<CheckersState, CheckersMove, Config>
       board: startingBoard(),
       colors: { [black]: 'black', [red]: 'red' },
       turn: black,
+      lastMove: null,
       quietMoves: 0,
       turnTimeMs: config.turnTimeMs,
       turnEndsAt: null,
@@ -206,12 +208,14 @@ export const checkers = defineTurnBasedGame<CheckersState, CheckersMove, Config>
 
   legalMoves: ({ board, colors }, player) => legalPaths(board, colors[player]!).map((path): CheckersMove => ({ path })),
 
-  applyMove(state, { path }, player) {
+  applyMove(state, move, player) {
+    const { path } = move;
     const quiet = isKing(at(state.board, path[0]!)!) && !isCapture(path);
     return ok({
       ...state,
       board: movePiece(state.board, path),
       turn: opponentOf(state, player),
+      lastMove: move,
       quietMoves: quiet ? state.quietMoves + 1 : 0,
     });
   },

@@ -61,6 +61,8 @@ describe('connect 4 rules', () => {
     assert.deepEqual(after.columns[3], ['red', 'yellow']);
     assert.deepEqual(connectFour.activePlayers(before), ['b']);
     assert.deepEqual(connectFour.activePlayers(after), ['a']);
+    assert.equal(start().lastMove, null);
+    assert.deepEqual(play([5], after).lastMove, { column: 5 });
   });
 
   it('rejects malformed moves, and keeps only the column', () => {
