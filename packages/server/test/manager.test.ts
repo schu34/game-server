@@ -385,6 +385,36 @@ describe('serialization', () => {
     assertJson({ board: [[null, null], new Array(2).fill(null)] });
   });
 
+  it("refuses to send a game's seed, whether in its view or its legal moves", async () => {
+    const base = {
+      minPlayers: 1,
+      maxPlayers: 1,
+      parseConfig: noConfig,
+      setup: ({ seed }: { seed: string }) => ({ random: [`${seed}!`] }),
+      parseMove: () => ok(null),
+      applyMove: (state: { random: string[] }) => ok(state),
+      activePlayers: () => ['p1'],
+      outcome: () => null,
+    };
+    const registry = new GameRegistry()
+      .register(defineGame({ ...base, type: 'no-view' }))
+      .register(defineGame({ ...base, type: 'leaky-moves', view: () => null, legalMoves: ({ random }) => random }))
+      .register(defineGame({ ...base, type: 'careful', view: () => null }));
+    const store = new MemoryStore();
+    const manager = new GameManager({ registry, store });
+    for (const type of ['no-view', 'leaky-moves']) {
+      const { id } = await manager.create(type); // a lobby has no state, so there is nothing to leak yet
+      const { seed } = (await store.get(id))!;
+      await assert.rejects(manager.join(id, 'Ann'), (err: Error) => {
+        assert.match(err.message, new RegExp(`${type} would show its seed`));
+        return !err.message.includes(seed);
+      });
+      if (type === 'no-view') await assert.rejects(manager.get(id), /would show its seed/); // spectators too
+    }
+    const { id } = await manager.create('careful');
+    assert.equal((await manager.join(id, 'Ann')).game.status, 'active');
+  });
+
   // `waiting` lists who the game waits for; a move replaces it.
   type WaitingState = { waiting: string[]; at: number | null };
   const waitingGame = defineGame<WaitingState, string[], WaitingState>({

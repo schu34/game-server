@@ -56,6 +56,7 @@ A game is pure functions over JSON state (`GameDefinition<TState, TMove, TConfig
   deadline: the server refuses to save a game that is waiting for nobody
 - `outcome(state)` → `null` | `{ winners }` | `{ draw: true }`
 - `view?(state, viewer)` → redacted state. **Required for any game with hidden information** (example: `games/blackjack`).
+  The server refuses to send a view that has the game's seed in it
 - `legalMoves?(state, player)` → every move the player can make now, as a client would send it. The server sends it to that
   player as `legalMoves` in their view, so that clients don't need to know the rules. It doesn't go through `view`, so it
   must not give away anything they can't see
