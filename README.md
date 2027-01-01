@@ -59,7 +59,8 @@ A game is pure functions over JSON state (`GameDefinition<TState, TMove, TConfig
 - `legalMoves?(state, player)` → every move the player can make now, as a client would send it. The server sends it to that
   player as `legalMoves` in their view, so that clients don't need to know the rules. It doesn't go through `view`, so it
   must not give away anything they can't see
-- `parseConfig(input)` → validated config (`undefined` if none was sent); use `noConfig` if the game takes none
+- `parseConfig(input)` → validated config (`undefined` if none was sent); use `noConfig` if the game takes none. Every view
+  has it as `config`, so that everyone can see the game's settings: it must not have secrets in it
 - `deadline?(state)` / `onDeadline?(state, { now })` → timing primitives (below)
 - `phase?(state)` → which turn or round it is, so late moves can be refused (below); only needed if several players
   can act at once, or someone can act out of turn

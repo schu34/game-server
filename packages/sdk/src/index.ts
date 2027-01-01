@@ -66,7 +66,7 @@ export interface GameDefinition<TState extends Json = Json, TMove extends Json =
 
   /**
    * Validate untrusted config from the create-game request (`undefined` when none was sent).
-   * Games without config can use `noConfig`.
+   * Games without config can use `noConfig`. The result is sent to everyone, spectators included: don't put secrets in it.
    */
   parseConfig(input: unknown): Result<TConfig>;
 
@@ -190,6 +190,8 @@ export type PublicPlayer = { id: PlayerId; name: string };
 type GameViewBase = {
   id: string;
   type: string;
+  /** The game's settings, as its `parseConfig` returned them. */
+  config: Json;
   /** Increments on every change (join, start, move). */
   version: number;
   players: PublicPlayer[];

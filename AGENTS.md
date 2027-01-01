@@ -139,7 +139,8 @@ weaken a failing test to get there; fix the cause, or say plainly that you could
    clients needn't know the rules. `startGame` and `playMove` then check in your tests that `parseMove`
    accepts every move listed; they can't tell if one is missing. (`defineSimultaneousGame` doesn't have it.)
 5. **Declare config honestly.** Implement `parseConfig` with `parseOptions`, which fills in your defaults and rejects
-   options you didn't name, then check each value. If the game takes no config, use `noConfig`.
+   options you didn't name, then check each value. If the game takes no config, use `noConfig`. Everyone can see the config,
+   spectators included.
 6. **Hidden information needs `view`.** If any player shouldn't see part of the state (hands, secret
    picks, pending decisions), implement `view(state, viewer)` and test it for another player _and_
    for a spectator (`viewer === null`). The default view exposes everything. `activePlayers` is
