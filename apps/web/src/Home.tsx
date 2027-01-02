@@ -1,6 +1,6 @@
 import type { GameTypeInfo } from '@gs/sdk';
-import { games } from './games.ts';
-import { useGameTypes } from './server.ts';
+import { games } from '#src/games.ts';
+import { useGameTypes } from '#src/server.ts';
 
 const playerCount = ({ minPlayers: min, maxPlayers: max }: GameTypeInfo) =>
   min === max ? `${min} players` : `${min}–${max} players`;

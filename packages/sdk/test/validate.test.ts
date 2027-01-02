@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { fieldsOf, isIntegerInRange } from '../src/index.ts';
+import { fieldsOf, isIntegerInRange } from '#src/index.ts';
 
 describe('isIntegerInRange', () => {
   it('accepts integers in the range, ends included', () => {

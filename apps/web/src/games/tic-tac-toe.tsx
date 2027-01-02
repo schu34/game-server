@@ -1,7 +1,7 @@
 import type { TicTacToeMove, TicTacToeState } from '@gs/game-tic-tac-toe';
-import { BoardGrid } from '../BoardGrid.tsx';
-import { defineGameUi, type BoardProps } from '../game-ui.ts';
-import './tic-tac-toe.css';
+import { BoardGrid } from '#src/BoardGrid.tsx';
+import { defineGameUi, type BoardProps } from '#src/game-ui.ts';
+import '#src/games/tic-tac-toe.css';
 
 function Board({ view, canMove, move }: BoardProps<TicTacToeState, TicTacToeMove>) {
   const legalMoves = canMove ? (view.legalMoves ?? []) : [];

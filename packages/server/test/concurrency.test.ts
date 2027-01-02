@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { defineGame, err, ErrorCode, noConfig, ok } from '@gs/sdk';
-import { GameError, GameManager, GameRegistry, MemoryStore, type GameRecord, type GameUpdate } from '../src/index.ts';
-import { CasStore } from './fixtures/cas-store.ts';
-import { counterGame } from './fixtures/games.ts';
-import { captureLogger } from './fixtures/logger.ts';
-import { moveNow } from './fixtures/move-now.ts';
+import { GameError, GameManager, GameRegistry, MemoryStore, type GameRecord, type GameUpdate } from '#src/index.ts';
+import { CasStore } from '#test/fixtures/cas-store.ts';
+import { counterGame } from '#test/fixtures/games.ts';
+import { captureLogger } from '#test/fixtures/logger.ts';
+import { moveNow } from '#test/fixtures/move-now.ts';
 
 const T0 = 1_000_000;
 const settle = async () => {

@@ -1,8 +1,8 @@
 import { usePhaseState } from '@gs/react';
 import type { Cell, CheckersMove, CheckersState, Piece } from '@gs/game-checkers';
-import { BoardGrid } from '../BoardGrid.tsx';
-import { defineGameUi, type BoardProps } from '../game-ui.ts';
-import './checkers.css';
+import { BoardGrid } from '#src/BoardGrid.tsx';
+import { defineGameUi, type BoardProps } from '#src/game-ui.ts';
+import '#src/games/checkers.css';
 
 const PIECE_NAMES: { [piece in Piece]: string } = { b: 'black man', r: 'red man', B: 'black king', R: 'red king' };
 

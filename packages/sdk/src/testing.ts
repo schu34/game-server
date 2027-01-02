@@ -1,6 +1,6 @@
 /** @gs/sdk/testing — for testing a game's rules directly, calling it as the server does. It doesn't check that states are
  * JSON, or refuse moves after a deadline: the server does. */
-import type { GameDefinition, Json, PlayerId, Result, Seed } from './index.ts';
+import type { GameDefinition, Json, PlayerId, Result, Seed } from '#src/index.ts';
 
 /** The value of a successful result. Throws the error of a failed one. */
 export function unwrap<TValue>(result: Result<TValue>): TValue {

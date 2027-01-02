@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { notYourTurn } from '@gs/sdk';
 import { playMove, startGame, unwrap } from '@gs/sdk/testing';
-import { connectFour, ROWS, winningDisc, type ConnectFourState, type Disc } from '../src/index.ts';
+import { connectFour, ROWS, winningDisc, type ConnectFourState, type Disc } from '#src/index.ts';
 
 const start = () => startGame(connectFour, ['a', 'b']);
 

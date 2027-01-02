@@ -1,8 +1,8 @@
 import { usePhaseState } from '@gs/react';
 import { cycleOf, ROUNDS_PER_CYCLE, type Decision, type RoundResult, type UndercutGame } from '@gs/game-undercut';
 import type { SimultaneousView } from '@gs/sdk';
-import { defineGameUi, type BoardProps } from '../game-ui.ts';
-import './undercut.css';
+import { defineGameUi, type BoardProps } from '#src/game-ui.ts';
+import '#src/games/undercut.css';
 
 type View = SimultaneousView<Decision, UndercutGame>;
 type Props = BoardProps<View, Decision>;

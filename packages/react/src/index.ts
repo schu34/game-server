@@ -5,8 +5,8 @@
  *   const { view, deadline, move, … } = useGame(viewer, session);
  *   const secondsLeft = useSecondsLeft(deadline);
  */
-export type { SavedSeat } from './seats.ts';
-export { useGame, type Connection, type LiveGame } from './use-game.ts';
-export { usePhaseState } from './use-phase-state.ts';
-export { createAndJoin, useSeat, type SeatControls } from './use-seat.ts';
-export { useSecondsLeft } from './use-seconds-left.ts';
+export type { SavedSeat } from '#src/seats.ts';
+export { useGame, type Connection, type LiveGame } from '#src/use-game.ts';
+export { usePhaseState } from '#src/use-phase-state.ts';
+export { createAndJoin, useSeat, type SeatControls } from '#src/use-seat.ts';
+export { useSecondsLeft } from '#src/use-seconds-left.ts';

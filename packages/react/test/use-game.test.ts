@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 import { GameClientError, PlayerSession, type SubscribeOptions } from '@gs/client';
 import type { GameView, StartedGameView } from '@gs/sdk';
-import { useGame, usePhaseState, useSecondsLeft } from '../src/index.ts';
+import { useGame, usePhaseState, useSecondsLeft } from '#src/index.ts';
 
 const view = (version: number, fields: Partial<StartedGameView> = {}): GameView => ({
   id: 'g',

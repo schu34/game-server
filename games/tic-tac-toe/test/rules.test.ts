@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { notYourTurn } from '@gs/sdk';
 import { playMove, startGame } from '@gs/sdk/testing';
-import { ticTacToe, type TicTacToeState } from '../src/index.ts';
+import { ticTacToe, type TicTacToeState } from '#src/index.ts';
 
 const setup = (turnTimeMs: number | null = null, now = 0) =>
   startGame(ticTacToe, ['p1', 'p2'], { turnTimeMs }, { now });

@@ -1,6 +1,6 @@
 import { ErrorCode } from '@gs/sdk';
-import { GameError } from './errors.ts';
-import type { GameRecord } from './record.ts';
+import { GameError } from '#src/core/errors.ts';
+import type { GameRecord } from '#src/core/record.ts';
 
 /** What an update decided: the record to save (`null` to leave the game as it is) and what to return. */
 export type GameUpdate<T> = { next: GameRecord | null; result: T };

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { defineGame, err, noConfig, notYourTurn, ok, type GameSpec, type PlayerId } from '../src/index.ts';
-import { playMove, playTogether, startGame } from '../src/testing.ts';
+import { defineGame, err, noConfig, notYourTurn, ok, type GameSpec, type PlayerId } from '#src/index.ts';
+import { playMove, playTogether, startGame } from '#src/testing.ts';
 
 type State = { ready: PlayerId[] };
 

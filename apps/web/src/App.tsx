@@ -1,6 +1,6 @@
-import { GameScreen } from './GameScreen.tsx';
-import { Home } from './Home.tsx';
-import { NewGame } from './NewGame.tsx';
+import { GameScreen } from '#src/GameScreen.tsx';
+import { Home } from '#src/Home.tsx';
+import { NewGame } from '#src/NewGame.tsx';
 
 /** `/` lists the games, `/?new=<type>` creates one, and `/?game=<id>` is one, to play or watch. */
 export function App() {

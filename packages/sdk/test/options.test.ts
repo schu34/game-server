@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { defineOptions, ok, type ConfigOf } from '../src/index.ts';
+import { defineOptions, ok, type ConfigOf } from '#src/index.ts';
 
 const described = {
   rounds: { type: 'integer', label: 'Rounds', min: 1, max: 9, default: 3 },

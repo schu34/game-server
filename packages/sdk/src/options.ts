@@ -1,6 +1,6 @@
 /** A game's settings, described once: for the server to check, and for clients to make a form from. */
-import { err, ok, type Result } from './index.ts';
-import { fieldsOf, isIntegerInRange } from './validate.ts';
+import { err, ok, type Result } from '#src/index.ts';
+import { fieldsOf, isIntegerInRange } from '#src/validate.ts';
 
 /** `label` is for people, such as "Dice each". */
 export type Option =

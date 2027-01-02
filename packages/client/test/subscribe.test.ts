@@ -4,7 +4,7 @@ import type { AddressInfo } from 'node:net';
 import { describe, it, type TestContext } from 'node:test';
 import { setImmediate as nextTurn, setTimeout as sleep } from 'node:timers/promises';
 import type { GameView } from '@gs/sdk';
-import { GameServer } from '../src/index.ts';
+import { GameServer } from '#src/index.ts';
 
 /** A server that answers the nth connection (from 1) with `handle`. */
 async function serve(t: TestContext, handle: (n: number, res: ServerResponse, req: IncomingMessage) => void) {

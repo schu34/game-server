@@ -3,8 +3,8 @@ import { describe, it } from 'node:test';
 import type { GameView, Json, SimultaneousView } from '@gs/sdk';
 import { GameClientError, type PlayerSession } from '@gs/client';
 import type { Decision, UndercutGame } from '@gs/game-undercut';
-import { moveNow } from './move-now.ts';
-import { useTestServer } from './test-server.ts';
+import { moveNow } from '#test/move-now.ts';
+import { useTestServer } from '#test/test-server.ts';
 
 const { connect } = useTestServer();
 

@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { GameClientError } from '@gs/client';
 import type { ConnectFourMove, ConnectFourState } from '@gs/game-connect-four';
-import { moveNow } from './move-now.ts';
-import { useTestServer } from './test-server.ts';
+import { moveNow } from '#test/move-now.ts';
+import { useTestServer } from '#test/test-server.ts';
 
 const { connect } = useTestServer();
 

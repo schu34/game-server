@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { cellsOf, type BattleshipMove, type BattleshipView, type Fleet, type Ship } from '@gs/game-battleship';
 import type { StartedGameView, GameView } from '@gs/sdk';
-import { useTestServer } from './test-server.ts';
+import { useTestServer } from '#test/test-server.ts';
 
 const { connect } = useTestServer();
 

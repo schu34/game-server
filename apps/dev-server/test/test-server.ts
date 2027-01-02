@@ -2,7 +2,7 @@ import type { AddressInfo } from 'node:net';
 import { after, before } from 'node:test';
 import { GameServer } from '@gs/client';
 import type { GameServerOptions } from '@gs/server';
-import { buildServer } from '../src/app.ts';
+import { buildServer } from '#src/app.ts';
 
 /**
  * Run a dev server on a free port for this test file, and stop it afterwards. Call it once, at the top of the file.

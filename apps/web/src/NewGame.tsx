@@ -1,10 +1,10 @@
 import { useState, type SubmitEvent } from 'react';
 import { createAndJoin } from '@gs/react';
 import type { Option } from '@gs/sdk';
-import { games } from './games.ts';
-import { NameInput, rememberName } from './NameInput.tsx';
-import { configFrom } from './options.ts';
-import { server, useGameTypes } from './server.ts';
+import { games } from '#src/games.ts';
+import { NameInput, rememberName } from '#src/NameInput.tsx';
+import { configFrom } from '#src/options.ts';
+import { server, useGameTypes } from '#src/server.ts';
 
 export function NewGame({ type }: { type: string }) {
   const [error, setError] = useState<Error | null>(null);

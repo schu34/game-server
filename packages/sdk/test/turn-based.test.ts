@@ -10,8 +10,8 @@ import {
   type PlayerId,
   type TimedState,
   type TurnBasedGameDefinition,
-} from '../src/index.ts';
-import { playMove, startGame } from '../src/testing.ts';
+} from '#src/index.ts';
+import { playMove, startGame } from '#src/testing.ts';
 
 type State = { turn: PlayerId | null; over: boolean };
 

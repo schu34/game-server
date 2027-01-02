@@ -3,8 +3,8 @@ import { describe, it } from 'node:test';
 import type { GameView } from '@gs/sdk';
 import { GameClientError, type GameServer, type PlayerSession } from '@gs/client';
 import type { TicTacToeMove, TicTacToeState } from '@gs/game-tic-tac-toe';
-import { moveNow } from './move-now.ts';
-import { useTestServer } from './test-server.ts';
+import { moveNow } from '#test/move-now.ts';
+import { useTestServer } from '#test/test-server.ts';
 
 const { server, connect } = useTestServer();
 

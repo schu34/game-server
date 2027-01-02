@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { MemoryStore, type Logger } from '@gs/server';
 import { PostgresStore } from '@gs/store-postgres';
-import { createStore } from '../src/store.ts';
+import { createStore } from '#src/store.ts';
 
 const DATABASE_URL = 'postgres://user:secret@localhost:5432/games'; // never connected to
 

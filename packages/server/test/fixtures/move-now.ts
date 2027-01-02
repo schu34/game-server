@@ -1,5 +1,5 @@
 import type { GameView } from '@gs/sdk';
-import type { GameManager } from '../../src/index.ts';
+import type { GameManager } from '#src/index.ts';
 
 /** Make a move as a player who has just looked at the game. */
 export async function moveNow(manager: GameManager, id: string, key: string, move: unknown): Promise<GameView> {

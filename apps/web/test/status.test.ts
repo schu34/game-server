@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { GameView, LobbyGameView, StartedGameView } from '@gs/sdk';
-import { statusOf } from '../src/status.ts';
+import { statusOf } from '#src/status.ts';
 
 const base = {
   id: 'g',

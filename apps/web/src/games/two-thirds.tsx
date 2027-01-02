@@ -2,8 +2,8 @@ import type { SubmitEvent } from 'react';
 import { usePhaseState } from '@gs/react';
 import type { RoundResult, TwoThirdsGame } from '@gs/game-two-thirds';
 import type { SimultaneousView } from '@gs/sdk';
-import { defineGameUi, type BoardProps } from '../game-ui.ts';
-import './two-thirds.css';
+import { defineGameUi, type BoardProps } from '#src/game-ui.ts';
+import '#src/games/two-thirds.css';
 
 type View = SimultaneousView<number, TwoThirdsGame>;
 /** What the game's `parseDecision` takes. Its own decision type is the number inside. */

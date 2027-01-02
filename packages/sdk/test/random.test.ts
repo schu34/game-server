@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { seededRandom } from '../src/random.ts';
-import { testSeed } from '../src/testing.ts';
+import { seededRandom } from '#src/random.ts';
+import { testSeed } from '#src/testing.ts';
 
 const rolls = (seed: string, ...scope: (string | number)[]) => {
   const random = seededRandom(testSeed(seed), ...scope);

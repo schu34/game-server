@@ -1,7 +1,7 @@
 import { ROWS, type ConnectFourMove, type ConnectFourState } from '@gs/game-connect-four';
-import { BoardGrid } from '../BoardGrid.tsx';
-import { defineGameUi, type BoardProps } from '../game-ui.ts';
-import './connect-four.css';
+import { BoardGrid } from '#src/BoardGrid.tsx';
+import { defineGameUi, type BoardProps } from '#src/game-ui.ts';
+import '#src/games/connect-four.css';
 
 function Board({ view, canMove, move }: BoardProps<ConnectFourState, ConnectFourMove>) {
   const { columns, lastMove } = view.state;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Options } from '@gs/sdk';
-import { configFrom, settingsOf } from '../src/options.ts';
+import { configFrom, settingsOf } from '#src/options.ts';
 
 const options: Options = {
   rounds: { type: 'integer', label: 'Rounds', min: 1, max: 9, default: 3 },

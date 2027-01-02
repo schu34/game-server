@@ -1,6 +1,6 @@
 import type { BlackjackMove, BlackjackView, HandResult, SeatStatus, VisibleCard } from '@gs/game-blackjack';
-import { defineGameUi, type BoardProps } from '../game-ui.ts';
-import './blackjack.css';
+import { defineGameUi, type BoardProps } from '#src/game-ui.ts';
+import '#src/games/blackjack.css';
 
 type Props = BoardProps<BlackjackView, BlackjackMove>;
 

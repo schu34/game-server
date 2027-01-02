@@ -7,8 +7,8 @@
  * If a player may ever move out of turn (to resign, or answer a draw offer), use `defineGame` and check the
  * turn in `parseMove` yourself, with `notYourTurn`.
  */
-import { notYourTurn, type GameDefinition, type Json, type PlayerId, type TransitionContext } from './index.ts';
-import { withPhaseTimer, type TimedState } from './phase-timer.ts';
+import { notYourTurn, type GameDefinition, type Json, type PlayerId, type TransitionContext } from '#src/index.ts';
+import { withPhaseTimer, type TimedState } from '#src/phase-timer.ts';
 
 export type TurnTimer<TState extends Json> = {
   /** How long the player whose turn it is has to move, in ms, or null for no limit. Usually from the config. */

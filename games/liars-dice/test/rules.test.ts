@@ -9,7 +9,7 @@ import {
   type LiarsDiceMove,
   type LiarsDiceState,
   type LiarsDiceView,
-} from '../src/index.ts';
+} from '#src/index.ts';
 
 /** A game in which these dice have just been rolled. Players with none are out. */
 function rolled(dice: Dice, config?: unknown): LiarsDiceState {
