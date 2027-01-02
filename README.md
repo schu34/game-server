@@ -29,6 +29,7 @@ pnpm run db:up      # local Postgres in Docker (db:down stops it, db:reset also 
 | `packages/react` (`@gs/react`)   | React hooks for a web UI: seats, live view, moves, countdown                | `@gs/client`, `@gs/sdk`, `react`                                                    |
 | `games/*`                        | POC games, one package each                                                 | `@gs/sdk`; some also use `immer`, or `@gs/client` for a CLI demo (a dev dependency) |
 | `apps/dev-server`                | Wires games into the server; load test in `bench/`                          | `@gs/server`, `@gs/store-postgres`, the games, `pino`, `pino-pretty`                |
+| `apps/web`                       | Web app for creating, joining, playing and watching games (React, Vite)     | `@gs/client`, `@gs/react`, `@gs/sdk`, the games' types, `react`, `react-dom`        |
 | `apps/tic-tac-toe-web`           | Experimental React UI for tic-tac-toe (Vite; `pnpm run dev:web`)            | `@gs/client`, `@gs/sdk`, the game's types, `react`, `react-dom`                     |
 
 The rules live in each package's `package.json`, and pnpm enforces them: a package can only resolve the
