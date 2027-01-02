@@ -48,6 +48,8 @@ weaken a failing test to get there; fix the cause, or say plainly that you could
   machine it won't. If the timer runs in the test's process, mock the clock; otherwise wait for an event. Real
   timers are fine as generous limits on a wait. In tests that go through the HTTP server, mock only `Date`: Node's
   mocked `setTimeout` breaks there.
+- **Test `packages/react` and `apps/web` with Vitest, and everything else with `node:test`.** Node can't load `.tsx`
+  files, and those two never run in it. Find things on the page as a player would, by label or role, with Testing Library.
 - **Use the shared types.** Wire types (`GameView`, `ErrorResponse`, `ErrorCode`…) live in
   `@gs/sdk` and are used by both the server and the client. Narrow `GameView` on `status` before
   reading `state`: a lobby has no state. Never cast that away.

@@ -1,16 +1,13 @@
-import './dom.ts';
-import assert from 'node:assert/strict';
-import { beforeEach, describe, it, type TestContext } from 'node:test';
-import { act, cleanup, renderHook } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, renderHook } from '@testing-library/react';
 import { GameServer } from '@gs/client';
 import { createAndJoin, useSeat } from '../src/index.ts';
-import { openNewTab } from './dom.ts';
 
 /** A server where the nth player to join gets the id `pn` and the key `kn`. */
-function fakeServer(t: TestContext): GameServer {
+function fakeServer(): GameServer {
   let joined = 0;
-  t.mock.method(globalThis, 'fetch', async (url: string) => {
-    if (!url.endsWith('/players')) return Response.json({ id: 'g' });
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+    if (!String(url).endsWith('/players')) return Response.json({ id: 'g' });
     joined += 1;
     return Response.json({ playerId: `p${joined}`, key: `k${joined}` });
   });
@@ -19,77 +16,70 @@ function fakeServer(t: TestContext): GameServer {
 
 describe('seats', () => {
   beforeEach(() => {
-    cleanup();
     localStorage.clear();
     sessionStorage.clear();
   });
 
+  /** What a new tab starts with: the same `localStorage`, but its own `sessionStorage`. */
+  const openNewTab = () => sessionStorage.clear();
   /** Load the page in the current tab. */
   const openGame = (server: GameServer, gameId = 'g') => renderHook(() => useSeat(server, gameId)).result;
   const playerIn = (tab: ReturnType<typeof openGame>) => tab.current.session?.playerId ?? null;
 
-  it('watches until it joins, then keeps the seat after a reload', async (t) => {
-    const server = fakeServer(t);
+  it('watches until it joins, then keeps the seat after a reload', async () => {
+    const server = fakeServer();
     const tab = openGame(server);
-    assert.equal(playerIn(tab), null);
+    expect(playerIn(tab)).toBe(null);
     await act(() => tab.current.join('Ada'));
-    assert.deepEqual(tab.current.session?.seat, { playerId: 'p1', key: 'k1' });
-    assert.equal(tab.current.viewer, tab.current.session);
+    expect(tab.current.session?.seat).toEqual({ playerId: 'p1', key: 'k1' });
+    expect(tab.current.viewer).toBe(tab.current.session);
 
     const reloaded = openGame(server);
-    assert.deepEqual(reloaded.current.session?.seat, { playerId: 'p1', key: 'k1' });
+    expect(reloaded.current.session?.seat).toEqual({ playerId: 'p1', key: 'k1' });
   });
 
-  it('gives the seat to whoever creates a game', async (t) => {
-    const server = fakeServer(t);
-    assert.equal(await createAndJoin(server, 'some-game', 'Ada'), 'g');
-    assert.equal(playerIn(openGame(server)), 'p1');
+  it('gives the seat to whoever creates a game', async () => {
+    const server = fakeServer();
+    expect(await createAndJoin(server, 'some-game', 'Ada')).toBe('g');
+    expect(playerIn(openGame(server))).toBe('p1');
   });
 
-  it('lets two tabs of a browser have different seats', async (t) => {
-    const server = fakeServer(t);
+  it('lets two tabs of a browser have different seats', async () => {
+    const server = fakeServer();
     const first = openGame(server);
     await act(() => first.current.join('Ada'));
 
     openNewTab();
     const second = openGame(server);
-    assert.equal(playerIn(second), null, 'a new tab only watches');
+    expect(playerIn(second), 'a new tab only watches').toBe(null);
     await act(() => second.current.join('Bob'));
-    assert.equal(playerIn(openGame(server)), 'p2');
+    expect(playerIn(openGame(server))).toBe('p2');
 
     openNewTab();
     const third = openGame(server);
-    assert.deepEqual(
-      third.current.saved.map((seat) => seat.name),
-      ['Ada', 'Bob'],
-    );
+    expect(third.current.saved.map((seat) => seat.name)).toEqual(['Ada', 'Bob']);
     act(() => third.current.resume(third.current.saved[0]!));
-    assert.deepEqual(third.current.session?.seat, { playerId: 'p1', key: 'k1' });
-    assert.equal(playerIn(openGame(server)), 'p1', 'and keeps it after a reload');
+    expect(third.current.session?.seat).toEqual({ playerId: 'p1', key: 'k1' });
+    expect(playerIn(openGame(server)), 'and keeps it after a reload').toBe('p1');
   });
 
-  it('keeps the seats of different games apart', async (t) => {
-    const server = fakeServer(t);
+  it('keeps the seats of different games apart', async () => {
+    const server = fakeServer();
     const first = openGame(server);
     await act(() => first.current.join('Ada'));
     const other = openGame(server, 'other');
-    assert.equal(playerIn(other), null);
-    assert.deepEqual(other.current.saved, []);
+    expect(playerIn(other)).toBe(null);
+    expect(other.current.saved).toEqual([]);
   });
 
-  it('still works for this page if storage is blocked', async (t) => {
+  it('still works for this page if storage is blocked', async () => {
     const blocked = () => {
       throw new Error('blocked');
     };
-    const real = { localStorage, sessionStorage };
-    t.after(() => {
-      for (const [name, value] of Object.entries(real)) {
-        Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
-      }
-    });
-    for (const name of Object.keys(real)) Object.defineProperty(globalThis, name, { get: blocked, configurable: true });
-    const tab = openGame(fakeServer(t));
+    vi.spyOn(globalThis, 'localStorage', 'get').mockImplementation(blocked);
+    vi.spyOn(globalThis, 'sessionStorage', 'get').mockImplementation(blocked);
+    const tab = openGame(fakeServer());
     await act(() => tab.current.join('Ada'));
-    assert.equal(playerIn(tab), 'p1');
+    expect(playerIn(tab)).toBe('p1');
   });
 });
