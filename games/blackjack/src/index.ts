@@ -103,7 +103,7 @@ export function handValue(cards: readonly Card[]): number {
   return total;
 }
 
-const isBlackjack = (cards: readonly Card[]) => cards.length === 2 && handValue(cards) === 21;
+export const isBlackjack = (cards: readonly Card[]) => cards.length === 2 && handValue(cards) === 21;
 
 /** Points for a player's finished hand against the dealer's. */
 export function points(cards: readonly Card[], dealer: readonly Card[]): number {
