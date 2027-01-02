@@ -1,4 +1,12 @@
-import type { BlackjackMove, BlackjackView, HandResult, SeatStatus, VisibleCard } from '@gs/game-blackjack';
+import {
+  handValue,
+  isBlackjack,
+  type BlackjackMove,
+  type BlackjackView,
+  type HandResult,
+  type SeatStatus,
+  type VisibleCard,
+} from '@gs/game-blackjack';
 import { defineGameUi, type BoardProps } from '#src/game-ui.ts';
 import '#src/games/blackjack.css';
 
@@ -76,10 +84,23 @@ function Board({ view, canMove, move, nameOf }: Props) {
 
 const signed = (points: number) => (points > 0 ? `+${points}` : `${points}`);
 
+/** A hand can be over as soon as it's dealt, which is puzzling unless the page says why. */
+function whyItEnded({ dealer, players }: HandResult): string {
+  if (isBlackjack(dealer)) return 'The dealer had a blackjack, so the hand ended before anyone could act.';
+  const hands = Object.values(players).map(({ cards }) => cards);
+  if (hands.every(isBlackjack)) return 'Every player had a blackjack, so there was nothing to decide.';
+  if (hands.every((cards) => isBlackjack(cards) || handValue(cards) > 21)) {
+    return 'Nobody stood, so the dealer didn’t draw.';
+  }
+  const total = handValue(dealer);
+  return total > 21 ? `The dealer went bust with ${total}.` : `The dealer stood on ${total}.`;
+}
+
 function Result({ result, order, nameOf }: { result: HandResult; order: readonly string[] } & Pick<Props, 'nameOf'>) {
   return (
     <section className="table result">
       <h2>Hand {result.hand} result</h2>
+      <p>{whyItEnded(result)}</p>
       <Hand name="Dealer" cards={result.dealer} />
       {order.map((player) => {
         const { cards, points } = result.players[player]!;
