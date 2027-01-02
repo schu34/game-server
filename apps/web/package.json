@@ -12,6 +12,7 @@
   "dependencies": {
     "@gs/client": "workspace:*",
     "@gs/game-checkers": "workspace:*",
+    "@gs/game-liars-dice": "workspace:*",
     "@gs/game-tic-tac-toe": "workspace:*",
     "@gs/react": "workspace:*",
     "@gs/sdk": "workspace:*",

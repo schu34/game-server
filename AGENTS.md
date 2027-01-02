@@ -186,8 +186,8 @@ weaken a failing test to get there; fix the cause, or say plainly that you could
     `src/app.ts`, and add an end-to-end test under
     `apps/dev-server/test/` that plays a game over HTTP with `@gs/client`; `useTestServer` runs the server.
 11. **Give it a web UI** (optional) in `apps/web`: a `GameUi` in `src/games/<name>.tsx`, registered in `src/games.ts`.
-    - Import only types from the game, since its code may need Node.
-    - Don't repeat its rules: use `legalMoves` if the game has it, and otherwise let the server refuse a move.
+    - Don't repeat its rules: use `legalMoves` if the game has it, or functions that the game exports.
+      Otherwise, let the server refuse a move.
     - Keep a choice the player hasn't sent yet in `usePhaseState`, so that it's dropped when the turn or round ends.
 12. **Describe the rules** in a comment at the top of `src/index.ts`. The README doesn't list the games. A CLI demo
     (`cli/play.ts` and a `demo:<name>` script) is optional.

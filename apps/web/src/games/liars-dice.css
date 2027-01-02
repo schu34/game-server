@@ -1,0 +1,45 @@
+.dice {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  font-size: 2rem;
+  line-height: 1;
+  vertical-align: middle;
+}
+
+.dice .matching {
+  color: var(--accent);
+}
+
+.round,
+.reveal {
+  display: grid;
+  gap: 8px;
+}
+
+.reveal {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.reveal ul,
+.bids {
+  margin: 0;
+  padding-left: 20px;
+}
+
+.bid fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.bid .face {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  font-size: 1.8rem;
+}
