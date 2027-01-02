@@ -1,0 +1,26 @@
+.undercut {
+  display: grid;
+  gap: 12px;
+}
+
+.undercut.result {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.hands {
+  margin: 0;
+  padding-left: 20px;
+}
+
+.number-cards button {
+  min-width: 48px;
+  min-height: 56px;
+  font-weight: 700;
+}
+
+.number-cards button[aria-pressed='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
