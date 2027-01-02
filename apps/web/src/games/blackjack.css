@@ -1,0 +1,51 @@
+.table {
+  display: grid;
+  gap: 12px;
+}
+
+.table.result {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.hand {
+  display: grid;
+  gap: 4px;
+}
+
+.cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.playing-card {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  width: 44px;
+  height: 62px;
+  border: 1px solid #9a9a94;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #1d1d1b;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.playing-card.red-suit {
+  color: #b83224;
+}
+
+.playing-card.back {
+  background: repeating-linear-gradient(45deg, #2459c4 0 6px, #17409a 6px 12px);
+}
+
+.result .playing-card {
+  width: 36px;
+  height: 50px;
+  font-size: 0.9rem;
+}

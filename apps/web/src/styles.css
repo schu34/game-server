@@ -140,7 +140,8 @@ button[aria-disabled='true'] {
   cursor: default;
 }
 
-button:disabled {
+button:disabled,
+.buttons button[aria-disabled='true'] {
   opacity: 0.6;
 }
 

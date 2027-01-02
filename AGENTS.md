@@ -189,6 +189,8 @@ weaken a failing test to get there; fix the cause, or say plainly that you could
     - Don't repeat its rules: use `legalMoves` if the game has it, or functions that the game exports.
       Otherwise, let the server refuse a move.
     - Keep a choice the player hasn't sent yet in `usePhaseState`, so that it's dropped when the turn or round ends.
+    - Show everything that has happened since the player last looked, not only the last entry in a list of results: one
+      update can add several (see `blackjack.tsx`).
 12. **Describe the rules** in a comment at the top of `src/index.ts`. The README doesn't list the games. A CLI demo
     (`cli/play.ts` and a `demo:<name>` script) is optional.
 
