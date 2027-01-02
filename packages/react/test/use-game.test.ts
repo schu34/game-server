@@ -123,6 +123,21 @@ describe('useGame', () => {
     expect(result.current.actionError, 'the error was for the first move').toBe(null);
   });
 
+  it('has moved on when the game ends, even if the phase is the same', async () => {
+    const { session, push } = fakeSession();
+    vi.spyOn(session, 'move').mockRejectedValueOnce(new GameClientError(400, 'INVALID_MOVE', 'No'));
+    const { result } = await openGame(session);
+    push(view(1, { phase: 1 }));
+    await act(() => result.current.move('m'));
+    expect(result.current.actionError?.message).toBe('No');
+    vi.mocked(session.move).mockReturnValueOnce(new Promise(() => {}));
+    await act(async () => void result.current.move('resign'));
+    expect(result.current.pending).toBe(true);
+    push(view(2, { phase: 1, status: 'finished' }));
+    expect(result.current.pending).toBe(false);
+    expect(result.current.actionError).toBe(null);
+  });
+
   it('reports a late refusal, but not a lost connection, after the game has moved on', async () => {
     const { session, push } = fakeSession();
     const { result } = await openGame(session);
