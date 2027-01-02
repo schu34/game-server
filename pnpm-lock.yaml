@@ -242,6 +242,9 @@ importers:
       '@gs/client':
         specifier: workspace:*
         version: link:../../packages/client
+      '@gs/game-checkers':
+        specifier: workspace:*
+        version: link:../../games/checkers
       '@gs/game-tic-tac-toe':
         specifier: workspace:*
         version: link:../../games/tic-tac-toe
