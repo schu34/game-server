@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { connect, type AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { after, before, describe, it, type TestContext } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { ErrorCode, type GameView } from '@gs/sdk';
-import { createGameServer, GameManager, GameRegistry, MemoryStore } from '../src/index.ts';
+import { ErrorCode, type ErrorResponse, type GameView } from '@gs/sdk';
+import { createGameApp, createGameServer, GameManager, GameRegistry, MemoryStore } from '../src/index.ts';
 import { counterGame, secretPickGame, type SecretPickState } from './fixtures/games.ts';
 import { LEVEL, captureLogger } from './fixtures/logger.ts';
 
@@ -426,6 +429,38 @@ describe('logging', () => {
       ],
     );
     assert.equal(streamLogs[1]!.sent, 1);
+  });
+});
+
+describe('webRoot', () => {
+  it('serves files at the paths that the API does not use', async (t) => {
+    const folder = await mkdtemp(join(tmpdir(), 'gs-web-'));
+    t.after(() => rm(folder, { recursive: true }));
+    const webRoot = join(folder, 'web');
+    await mkdir(webRoot);
+    await writeFile(join(folder, 'private.txt'), 'private');
+    await writeFile(join(webRoot, 'index.html'), '<p>The app</p>');
+    await writeFile(join(webRoot, 'app.js'), 'run()');
+    await writeFile(join(webRoot, 'game-types'), 'not the API');
+
+    const registry = new GameRegistry().register(counterGame);
+    const app = createGameApp(new GameManager({ registry }), { logger, webRoot });
+    const get = (path: string) => app.request(path);
+
+    const page = await get('/?game=some-id');
+    assert.equal(await page.text(), '<p>The app</p>');
+    assert.match(page.headers.get('content-type')!, /^text\/html/);
+    assert.equal(page.headers.get('cache-control'), 'no-cache');
+    const script = await get('/app.js');
+    assert.equal(await script.text(), 'run()');
+    assert.match(script.headers.get('content-type')!, /javascript/);
+
+    assert.deepEqual(Object.keys((await (await get('/game-types')).json()) as object), ['gameTypes']);
+    for (const path of ['/missing', '/games/missing', '/..%2fprivate.txt', '/%2e%2e/private.txt']) {
+      const response = await get(path);
+      assert.equal(response.status, 404, path);
+      assert.equal(((await response.json()) as ErrorResponse).error.code, ErrorCode.NOT_FOUND, path);
+    }
   });
 });
 

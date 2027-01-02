@@ -1,4 +1,6 @@
+import { existsSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
+import { fileURLToPath } from 'node:url';
 import { pino } from 'pino';
 import pretty from 'pino-pretty';
 import { buildServer } from './app.ts';
@@ -11,7 +13,12 @@ const level = process.env.LOG_LEVEL ?? 'info';
 const logger = process.stdout.isTTY ? pino({ level }, pretty({ translateTime: 'HH:MM:ss.l' })) : pino({ level });
 
 const { type: storeType, store, close: closeStore } = createStore(process.env, logger);
-const { server, manager } = buildServer({ logger, store });
+
+// The web app, if `pnpm run build` has built it. While working on it, use `pnpm run dev:web` instead.
+const webRoot = fileURLToPath(new URL('../../web/dist', import.meta.url));
+const servesWeb = existsSync(webRoot);
+
+const { server, manager } = buildServer({ logger, store, ...(servesWeb ? { webRoot } : {}) });
 
 // Connects to the database, which may hold deadlines from before a restart, or set by another server during a deploy.
 await manager.init();
@@ -22,6 +29,7 @@ server.listen(port, () => {
     {
       port: actualPort,
       store: storeType,
+      servesWeb,
       gameTypes: manager.registry.list().map((g) => g.type),
     },
     `Game server listening on http://localhost:${actualPort}`,

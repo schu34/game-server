@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { Server } from 'node:http';
 import { monitorEventLoopDelay, performance } from 'node:perf_hooks';
 import { createAdaptorServer } from '@hono/node-server';
+import { serveStatic } from '@hono/node-server/serve-static';
 import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { cors } from 'hono/cors';
@@ -26,6 +27,8 @@ export type GameServerOptions = {
   logger?: Logger;
   /** How often to log a stats line (requests, streams, games, event-loop delay, memory), in ms. 0 turns it off. Default 10s. */
   statsIntervalMs?: number;
+  /** A folder of files to serve at every path that the API doesn't use, such as a built web app. Default: none. */
+  webRoot?: string;
 };
 
 /** Counters the HTTP layer keeps for the stats line. */
@@ -133,6 +136,7 @@ export function createGameApp(
     heartbeatMs = 15_000,
     logger = defaultLogger(),
     metrics = newMetrics(),
+    webRoot,
   }: Omit<GameServerOptions, 'registry' | 'store' | 'statsIntervalMs'> & { metrics?: HttpMetrics } = {},
 ): Hono {
   const app = new Hono();
@@ -231,6 +235,14 @@ export function createGameApp(
     '/games/:id/events',
   ]) {
     app.all(path, (c) => c.json(errorBody(ErrorCode.INVALID_REQUEST, 'Method not allowed'), 405));
+  }
+  if (webRoot !== undefined) {
+    app.use(async (c, next) => {
+      await next();
+      // Or a browser may keep using the old page after a deploy, when the scripts it asks for are gone.
+      if (c.res.headers.get('content-type')?.startsWith('text/html')) c.header('cache-control', 'no-cache');
+    });
+    app.use(serveStatic({ root: webRoot }));
   }
   app.notFound((c) => c.json(errorBody(ErrorCode.NOT_FOUND, 'Route not found'), 404));
 

@@ -10,6 +10,8 @@ pnpm test           # unit + HTTP + e2e tests
 pnpm run typecheck
 pnpm run lint       # ESLint
 pnpm run dev        # server on :3000 (PORT to override)
+pnpm run build      # build the web app, which the server then serves too
+pnpm run start      # the server as in production: runs until stopped, without restarting when a file changes
 pnpm run dev:web    # web app on :5173, for that server (VITE_SERVER_URL to use another)
 pnpm run demo       # two bots play tic-tac-toe against the running server
 pnpm run demo:undercut  # five bots play Undercut against it
@@ -29,7 +31,7 @@ pnpm run db:up      # local Postgres in Docker (db:down stops it, db:reset also 
 | `packages/client` (`@gs/client`) | Generic fetch/SSE client                                                    | `@gs/sdk`                                                                           |
 | `packages/react` (`@gs/react`)   | React hooks for a web UI: seats, live view, moves, countdown                | `@gs/client`, `@gs/sdk`, `react`                                                    |
 | `games/*`                        | POC games, one package each                                                 | `@gs/sdk`; some also use `immer`, or `@gs/client` for a CLI demo (a dev dependency) |
-| `apps/dev-server`                | Wires games into the server; load test in `bench/`                          | `@gs/server`, `@gs/store-postgres`, the games, `pino`, `pino-pretty`                |
+| `apps/dev-server`                | Wires games into the server, with the web app; load test in `bench/`        | `@gs/server`, `@gs/store-postgres`, the games, `pino`, `pino-pretty`                |
 | `apps/web`                       | Web app for creating, joining, playing and watching games (React, Vite)     | `@gs/client`, `@gs/react`, `@gs/sdk`, the games' types, `react`, `react-dom`        |
 
 The rules live in each package's `package.json`, and pnpm enforces them: a package can only resolve the
