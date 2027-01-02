@@ -59,6 +59,55 @@ describe('defineTurnBasedGame', () => {
   });
 });
 
+describe('defineTurnBasedGame with moves out of turn', () => {
+  type Talk = TimedState & { turn: PlayerId; turns: number; offers: number };
+  /** Anyone can 'offer' at any time, but only once. */
+  const talking = defineTurnBasedGame<Talk, 'go' | 'offer'>({
+    type: 'talking',
+    minPlayers: 2,
+    maxPlayers: 2,
+    parseConfig: noConfig,
+    setup: () => ({ turn: 'a', turns: 0, offers: 0, turnEndsAt: null }),
+    turn: (state) => state.turn,
+    outOfTurn: (move) => move === 'offer',
+    phase: (state) => state.turns,
+    parseMove(input, state) {
+      if (input === 'offer') return state.offers === 0 ? ok(input) : err('Only once');
+      return input === 'go' ? ok(input) : err('Move must be "go" or "offer"');
+    },
+    legalMoves: () => ['go'],
+    applyMove: (state, move) =>
+      ok(
+        move === 'offer'
+          ? { ...state, offers: state.offers + 1 }
+          : { ...state, turns: state.turns + 1, turn: state.turn === 'a' ? 'b' : 'a' },
+      ),
+    outcome: () => null,
+    turnTimer: { limitMs: () => 100, onTimeout: (state) => state },
+  });
+
+  it('accepts those from anyone, if the game does, and other moves only in turn', () => {
+    const state = startGame(talking, ['a', 'b']);
+    for (const player of ['a', 'b']) {
+      assert.deepEqual(talking.parseMove('offer', state, player), ok('offer'));
+      assert.deepEqual(talking.parseMove('offer', { ...state, offers: 1 }, player), err('Only once'));
+    }
+    assert.deepEqual(talking.parseMove('go', state, 'b'), notYourTurn());
+    assert.deepEqual(talking.activePlayers(state), ['a']);
+    assert.deepEqual(talking.legalMoves!(state, 'b'), []);
+  });
+
+  it("with a phase, they don't disturb the player whose turn it is", () => {
+    const state = startGame(talking, ['a', 'b']);
+    const offered = playMove(talking, state, 'b', 'offer', 40);
+    assert.equal(talking.phase!(offered), talking.phase!(state));
+    assert.equal(talking.deadline!(offered), 100);
+    const moved = playMove(talking, offered, 'a', 'go', 60);
+    assert.notEqual(talking.phase!(moved), talking.phase!(offered));
+    assert.equal(talking.deadline!(moved), 160);
+  });
+});
+
 type TimedGame = TimedState & { turn: PlayerId; moves: number; skipped: PlayerId[] };
 
 /** Players a and b alternate, except that 'again' keeps the turn. It ends after three moves or skipped turns. */
