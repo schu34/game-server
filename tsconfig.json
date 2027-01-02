@@ -25,5 +25,5 @@
     "apps/*/test",
     "apps/*/bench"
   ],
-  "exclude": ["apps/tic-tac-toe-web", "apps/web", "packages/react"]
+  "exclude": ["apps/web", "packages/react"]
 }

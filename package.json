@@ -7,7 +7,7 @@
   },
   "scripts": {
     "dev": "node --watch apps/dev-server/src/main.ts",
-    "dev:web": "pnpm --filter @gs/tic-tac-toe-web dev",
+    "dev:web": "pnpm --filter @gs/web dev",
     "start": "node apps/dev-server/src/main.ts",
     "typecheck": "tsc -p tsconfig.json && pnpm -r --if-present run typecheck",
     "lint": "eslint .",

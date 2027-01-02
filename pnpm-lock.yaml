@@ -237,7 +237,7 @@ importers:
         specifier: 8.23.1
         version: 8.23.1
 
-  apps/tic-tac-toe-web:
+  apps/web:
     dependencies:
       '@gs/client':
         specifier: workspace:*
@@ -245,34 +245,6 @@ importers:
       '@gs/game-tic-tac-toe':
         specifier: workspace:*
         version: link:../../games/tic-tac-toe
-      '@gs/sdk':
-        specifier: workspace:*
-        version: link:../../packages/sdk
-      react:
-        specifier: 19.1.10
-        version: 19.1.10
-      react-dom:
-        specifier: 19.1.10
-        version: 19.1.10(react@19.1.10)
-    devDependencies:
-      '@types/react':
-        specifier: 19.3.0
-        version: 19.3.0
-      '@types/react-dom':
-        specifier: 19.3.0
-        version: 19.3.0(@types/react@19.3.0)
-      '@vitejs/plugin-react':
-        specifier: 6.2.1
-        version: 6.2.1(vite@8.3.5(@types/node@24.19.2))
-      vite:
-        specifier: 8.3.5
-        version: 8.3.5(@types/node@24.19.2)
-
-  apps/web:
-    dependencies:
-      '@gs/client':
-        specifier: workspace:*
-        version: link:../../packages/client
       '@gs/react':
         specifier: workspace:*
         version: link:../../packages/react
