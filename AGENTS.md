@@ -40,6 +40,8 @@ weaken a failing test to get there; fix the cause, or say plainly that you could
   what it may depend on (internal packages as `workspace:*`), and pnpm enforces it: an undeclared
   import fails to resolve. If a change seems to need a new edge between our packages (say, the server
   importing a game), the design is wrong. Don't add the dependency just to make the import resolve.
+  Code in `src/` can't import a dev dependency: pnpm would allow it, but ESLint rejects it. Only `test/`, `cli/`,
+  `bench/` and config files may.
 - **npm packages are fine when they make the code simpler to understand.** Only edges between our
   own packages are restricted (above). Declare a package only in the package that uses it, pin an
   exact version that has been published for at least two weeks, and update the README table. Prefer a
