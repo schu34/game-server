@@ -81,9 +81,9 @@ describe('tic-tac-toe end to end over HTTP + SSE', () => {
     // The clock only moves when told to, so a slow machine can't make X late. `setTimeout` stays real: see the
     // round timer test in two-thirds.e2e.test.ts.
     t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
-    const turnTimeMs = 200;
+    const playerTimeMs = 200;
     const games = connect();
-    const game = await games.create('tic-tac-toe', { turnTimeMs });
+    const game = await games.create('tic-tac-toe', { playerTimeMs });
     const x = await join(games, game.id, 'Xavier');
     const o = await join(games, game.id, 'Olive');
     const seen: GameView<TicTacToeState>[][] = [[], []];
@@ -91,7 +91,7 @@ describe('tic-tac-toe end to end over HTTP + SSE', () => {
     try {
       const { deadline } = await moveNow(x, { cell: 4 });
       assert.ok(deadline !== null && deadline > Date.now());
-      t.mock.timers.tick(turnTimeMs - 1);
+      t.mock.timers.tick(playerTimeMs - 1);
       assert.equal((await o.get())!.status, 'active'); // there is still time
       t.mock.timers.tick(1);
 
@@ -101,12 +101,25 @@ describe('tic-tac-toe end to end over HTTP + SSE', () => {
       for (const view of seen.map((views) => views.at(-1)!)) {
         assert.ok(view.status === 'finished');
         assert.deepEqual(view.outcome, { winners: ['p1'] });
-        assert.equal(view.state.timedOut, 'p2');
+        assert.deepEqual(view.state.forfeit, { player: 'p2', reason: 'timedOut' });
       }
     } finally {
       for (const sub of subs) sub.close();
     }
     await rejectsWith(moveNow(o, { cell: 0 }), 409);
+  });
+
+  it('a player can resign when it is not their turn', async () => {
+    const games = connect();
+    const game = await games.create('tic-tac-toe');
+    await join(games, game.id, 'Xavier');
+    const o = await join(games, game.id, 'Olive');
+    const view = (await o.get())!;
+    assert.ok(view.status === 'active');
+    assert.deepEqual(view.legalMoves, []);
+    const final = await o.move({ resign: true }, view.phase);
+    assert.equal(final.status, 'finished');
+    assert.deepEqual(final.outcome, { winners: ['p1'] });
   });
 
   it("a player's stream carries their own view and survives dropped connections", async () => {

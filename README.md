@@ -91,7 +91,7 @@ Helpers for writing and testing games:
 
 ### One player at a time: `defineTurnBasedGame`
 
-Most games with a turn order can use this helper (`packages/sdk/src/turn-based.ts`, example: `games/tic-tac-toe`).
+Most games with a turn order can use this helper (`packages/sdk/src/turn-based.ts`, example: `games/connect-four`).
 Write `turn(state)`, which says whose turn it is, instead of `activePlayers`. Everyone else's moves are rejected, so
 `parseMove` is only called for the player whose turn it is.
 
@@ -107,7 +107,11 @@ turnTimer: {
 
 The helper sets `turnEndsAt` after every move, even one that keeps the turn, and clears it when the game ends.
 
-If some moves are allowed out of turn, such as resigning or answering a draw offer, say which:
+For a clock that counts all of a player's turns together, like in chess, keep the time that each player has left in state
+and return it as the limit. When a turn ends, what's left is `turnEndsAt - now` (example: `games/tic-tac-toe`).
+
+If some moves are allowed out of turn, such as resigning or answering a draw offer, say which
+(example: `games/tic-tac-toe`):
 
 ```ts
 outOfTurn: (move) => 'resign' in move,

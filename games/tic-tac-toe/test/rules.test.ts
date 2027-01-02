@@ -4,8 +4,8 @@ import { notYourTurn } from '@gs/sdk';
 import { playMove, startGame } from '@gs/sdk/testing';
 import { ticTacToe, type TicTacToeState } from '#src/index.ts';
 
-const setup = (turnTimeMs: number | null = null, now = 0) =>
-  startGame(ticTacToe, ['p1', 'p2'], { turnTimeMs }, { now });
+const setup = (playerTimeMs: number | null = null, now = 0) =>
+  startGame(ticTacToe, ['p1', 'p2'], { playerTimeMs }, { now });
 
 function play(cells: number[]): TicTacToeState {
   let state = setup();
@@ -53,31 +53,60 @@ describe('tic-tac-toe rules', () => {
     assert.deepEqual(ticTacToe.legalMoves!(play([0, 3, 1, 4, 2]), 'p2'), []); // p1 has won
   });
 
-  it('has no turn limit unless configured', () => {
-    assert.deepEqual(ticTacToe.parseConfig(undefined), { ok: true, value: { turnTimeMs: null } });
-    assert.deepEqual(ticTacToe.parseConfig({ turnTimeMs: 10_000 }), { ok: true, value: { turnTimeMs: 10_000 } });
-    for (const turnTimeMs of [0, -1, 1.5, '10', 1e300]) {
-      assert.equal(ticTacToe.parseConfig({ turnTimeMs }).ok, false, `accepted ${turnTimeMs}`);
+  it('lets either player resign, whoever has the turn', () => {
+    const state = play([4]); // p2's turn
+    for (const [player, winner] of [
+      ['p1', 'p2'],
+      ['p2', 'p1'],
+    ] as const) {
+      const over = playMove(ticTacToe, state, player, { resign: true });
+      assert.deepEqual(ticTacToe.outcome(over), { winners: [winner] });
+      assert.deepEqual(over.forfeit, { player, reason: 'resigned' });
+      assert.deepEqual(over.board, state.board);
+      assert.deepEqual(ticTacToe.activePlayers(over), []);
     }
-    assert.equal(ticTacToe.parseConfig({ turnTime: 5 }).ok, false); // a misspelled option
-    assert.equal(ticTacToe.deadline!(play([0, 1])), null);
+    assert.equal(ticTacToe.parseMove({ resign: false }, state, 'p2').ok, false);
   });
 
-  it('gives each turn the full time limit', () => {
-    const state = setup(10_000, 5_000);
+  it('has no time limit unless configured', () => {
+    assert.deepEqual(ticTacToe.parseConfig(undefined), { ok: true, value: { playerTimeMs: null } });
+    assert.deepEqual(ticTacToe.parseConfig({ playerTimeMs: 10_000 }), { ok: true, value: { playerTimeMs: 10_000 } });
+    for (const playerTimeMs of [0, -1, 1.5, '10', 1e300]) {
+      assert.equal(ticTacToe.parseConfig({ playerTimeMs }).ok, false, `accepted ${playerTimeMs}`);
+    }
+    assert.equal(ticTacToe.parseConfig({ turnTimeMs: 5 }).ok, false); // not an option
+    const state = play([0, 1]);
+    assert.equal(ticTacToe.deadline!(state), null);
+    assert.equal(state.timeLeftMs, null);
+  });
+
+  it("takes each turn off that player's own time", () => {
+    let state = setup(10_000, 5_000);
     assert.equal(ticTacToe.deadline!(state), 15_000);
-    const next = playMove(ticTacToe, state, 'p1', { cell: 4 }, 12_000);
-    assert.equal(ticTacToe.deadline!(next), 22_000);
+    state = playMove(ticTacToe, state, 'p1', { cell: 4 }, 12_000); // took 7 s
+    assert.deepEqual(state.timeLeftMs, { p1: 3_000, p2: 10_000 });
+    assert.equal(ticTacToe.deadline!(state), 22_000);
+    state = playMove(ticTacToe, state, 'p2', { cell: 0 }, 13_000); // took 1 s
+    assert.deepEqual(state.timeLeftMs, { p1: 3_000, p2: 9_000 });
+    assert.equal(ticTacToe.deadline!(state), 16_000);
+  });
+
+  it('stops the clock when a player resigns, and takes the time off whoever had the turn', () => {
+    const state = playMove(ticTacToe, setup(10_000), 'p1', { cell: 4 }, 1_000);
+    const over = playMove(ticTacToe, state, 'p1', { resign: true }, 3_000);
+    assert.deepEqual(over.timeLeftMs, { p1: 9_000, p2: 8_000 });
+    assert.equal(ticTacToe.deadline!(over), null);
   });
 
   it('a player who runs out of time loses', () => {
-    const state = playMove(ticTacToe, setup(10_000), 'p1', { cell: 4 });
-    const expired = ticTacToe.onDeadline!(state, { now: 10_000 });
+    const state = playMove(ticTacToe, setup(10_000), 'p1', { cell: 4 }, 1_000);
+    const expired = ticTacToe.onDeadline!(state, { now: 11_500 }); // a little late
     assert.deepEqual(ticTacToe.outcome(expired), { winners: ['p1'] });
     assert.deepEqual(ticTacToe.activePlayers(expired), []);
-    assert.equal(expired.timedOut, 'p2');
+    assert.deepEqual(expired.forfeit, { player: 'p2', reason: 'timedOut' });
+    assert.deepEqual(expired.timeLeftMs, { p1: 9_000, p2: 0 });
     assert.equal(ticTacToe.deadline!(expired), null);
-    assert.equal(state.timedOut, null); // the previous state is left alone
+    assert.equal(state.forfeit, null); // the previous state is left alone
   });
 
   it('detects a row win', () => {
