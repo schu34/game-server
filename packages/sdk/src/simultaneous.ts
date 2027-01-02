@@ -83,8 +83,11 @@ export type SimultaneousState<TState extends Json, TDecision extends Json> = Tim
   game: TState;
 };
 
-/** What clients see. Other players' pending decisions are never included. */
-export type SimultaneousView<TDecision extends Json> = {
+/**
+ * What clients see. Other players' pending decisions are never included. `TGame` is what your game's own `view` returns:
+ * its state, unless it defines one.
+ */
+export type SimultaneousView<TDecision extends Json, TGame extends Json = Json> = {
   /** 1-based. Stays at the last round once the game is over. */
   round: number;
   /** Players who must decide this round. Empty once the game is over, as are `decided` and `waitingOn`. */
@@ -95,7 +98,7 @@ export type SimultaneousView<TDecision extends Json> = {
   /** Your own pending decision this round, if any. */
   yourDecision: TDecision | null;
   roundDeadline: number | null;
-  game: Json;
+  game: TGame;
 };
 
 export function defineSimultaneousGame<TState extends Json, TDecision extends Json, TConfig extends Json = Json>(
