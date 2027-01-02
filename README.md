@@ -275,6 +275,12 @@ this process did, so a game that started before a restart, or on another server,
 Event-loop utilization near 1 means the server is saturated. Connections it never accepted don't show up in
 its logs at all, so watch utilization rather than waiting for errors.
 
+## Deploying
+
+Render deploys `main` as one service, which serves both the API and the web app. To try a PR before merging it, add the
+`render-preview` label: Render then deploys that PR at its own URL until the label is removed or the PR is closed. Other
+PRs aren't deployed. `AGENTS.md` has the details.
+
 ## Not in v1
 
 Persistent accounts, per-player SSE streams for browsers' `EventSource` (which can't send a key; the
