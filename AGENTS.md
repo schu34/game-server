@@ -109,12 +109,12 @@ weaken a failing test to get there; fix the cause, or say plainly that you could
 
 1. **Scaffold** `games/<name>/` with `src/index.ts` and `test/rules.test.ts`, plus a `package.json`
    named `@gs/game-<name>` with `"type": "module"`, `"imports": { "#src/*": "./src/*" }`,
-   `"exports": "./src/index.ts"` and one dependency, `"@gs/sdk": "workspace:*"`. Copy `games/two-thirds` or `games/tic-tac-toe` as a starting point.
+   `"exports": "./src/index.ts"` and one dependency, `"@gs/sdk": "workspace:*"`. Copy `games/two-thirds` or `games/connect-four` as a starting point.
    Run `pnpm install` so the workspace link exists.
 2. **Pick the shape.**
-   - Players take turns → `defineTurnBasedGame` (see `games/tic-tac-toe`). It rejects moves out of turn.
+   - Players take turns → `defineTurnBasedGame` (see `games/connect-four`). It rejects moves out of turn.
      Pass the turn with `nextPlayer`; if the order matters, keep it in state as an array.
-     If some moves are allowed out of turn (resigning, draw offers), say which with `outOfTurn`, leave them out of
+     If some moves are allowed out of turn (resigning, draw offers), say which with `outOfTurn` (see `games/tic-tac-toe`), leave them out of
      `legalMoves`, and test each from a player whose turn it isn't. Define `phase` too if the game can go on after one.
    - Some of each (place your ships together, then take turns to fire) → `defineGame`, with a `phase` that stays the
      same until everyone deciding together has decided. The server doesn't check turns, so `parseMove` must: return
@@ -172,9 +172,11 @@ weaken a failing test to get there; fix the cause, or say plainly that you could
 
 7. **Decide what happens when a player stops responding.** Without a time limit, the game waits for them forever.
    Take the limit from the config, as a `timeLimit` option.
-   - With `defineTurnBasedGame`, use `turnTimer`, and add `TimedState` to your state (see `games/tic-tac-toe`).
+   - With `defineTurnBasedGame`, use `turnTimer`, and add `TimedState` to your state (see `games/connect-four`).
    - With `defineSimultaneousGame`, use `timeLimitMs`.
    - With `defineGame`, use `phaseTimer`, also with `TimedState`: it restarts the clock when `phase` changes.
+   - For a clock that counts all of a player's turns together, use the same timers, with the time they have left as the
+     limit (see `games/tic-tac-toe`).
    - Write `deadline` and `onDeadline` yourself only if none of these fit.
 8. **Use `type` aliases, not `interface`,** for state and config, so TypeScript can check them
    against `Json`.

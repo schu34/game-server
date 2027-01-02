@@ -22,6 +22,12 @@ function lobbyStatus({ players }: GameView, type: GameTypeInfo | undefined): str
   return `Ready to start, with room for ${type.maxPlayers - players.length} more.`;
 }
 
+/** "9 s left" or "4:05 left". */
+export function timeLeftText(seconds: number): string {
+  if (seconds < 60) return `${seconds} s left`;
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')} left`;
+}
+
 /** What is happening in the game now, or how it ended. `timedOut` has whoever ended it by running out of time. */
 export function statusOf(view: GameView, type?: GameTypeInfo, timedOut: readonly PlayerId[] = []): string {
   if (view.status === 'lobby') return lobbyStatus(view, type);

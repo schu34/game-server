@@ -6,7 +6,7 @@ import { games } from '#src/games.ts';
 import { NameInput, rememberName } from '#src/NameInput.tsx';
 import { settingsOf } from '#src/options.ts';
 import { server, useGameTypes } from '#src/server.ts';
-import { nameOf, statusOf } from '#src/status.ts';
+import { nameOf, statusOf, timeLeftText } from '#src/status.ts';
 
 /** One game, from the lobby to its result, for a player or a spectator. */
 export function GameScreen({ gameId }: { gameId: string }) {
@@ -98,7 +98,7 @@ function Countdown({ deadline }: { deadline: number | null }) {
   if (seconds === null) return null;
   return (
     <p className={seconds <= 5 ? 'timer urgent' : 'timer'} role="timer">
-      {seconds} s left
+      {timeLeftText(seconds)}
     </p>
   );
 }

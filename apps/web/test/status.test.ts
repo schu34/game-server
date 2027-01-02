@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { GameView, LobbyGameView, StartedGameView } from '@gs/sdk';
-import { statusOf } from '#src/status.ts';
+import { statusOf, timeLeftText } from '#src/status.ts';
 
 const base = {
   id: 'g',
@@ -46,5 +46,17 @@ describe('statusOf', () => {
     expect(statusOf(started({ outcome: { winners: ['bob'] } }), undefined, ['ada'])).toBe(
       'You ran out of time. Bob wins.',
     );
+  });
+});
+
+describe('timeLeftText', () => {
+  it('has minutes once there is at least one', () => {
+    expect([0, 59, 60, 65, 3600].map(timeLeftText)).toEqual([
+      '0 s left',
+      '59 s left',
+      '1:00 left',
+      '1:05 left',
+      '60:00 left',
+    ]);
   });
 });
