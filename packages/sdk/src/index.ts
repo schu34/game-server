@@ -36,13 +36,20 @@ export const noConfig = (input: unknown): Result<null> =>
 
 export type Outcome = { readonly winners: readonly PlayerId[] } | { readonly draw: true };
 
+declare const secret: unique symbol;
+/**
+ * What `seededRandom` (`@gs/sdk/random`) makes its results from. SECRET: anyone who has it can work out every roll and
+ * card. It's a string with a type of its own, so that no other string, which players might know, is used by mistake.
+ */
+export type Seed = string & { readonly [secret]: true };
+
 export type SetupContext<TConfig> = {
   /** Players in join order. */
   players: PlayerId[];
   /** Config as returned by `parseConfig`. */
   config: TConfig;
-  /** Random and different for each game, for `seededRandom` (`@gs/sdk/random`). SECRET: if state keeps it, `view` must not. */
-  seed: string;
+  /** Random and different for each game. If state keeps it, `view` must leave it out: the server won't send it. */
+  seed: Seed;
   /** Server time (epoch ms) when the game started. Games never read clocks themselves. */
   now: number;
 };

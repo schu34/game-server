@@ -1,6 +1,14 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { EventEmitter } from 'node:events';
-import { ErrorCode, type Failure, type GameView, type JoinResponse, type Json, type PlayerId } from '@gs/sdk';
+import {
+  ErrorCode,
+  type Failure,
+  type GameView,
+  type JoinResponse,
+  type Json,
+  type PlayerId,
+  type Seed,
+} from '@gs/sdk';
 import { findPlayerByKey, issueKey } from './auth.ts';
 import { GameError } from './errors.ts';
 import { assertJson } from './json.ts';
@@ -379,7 +387,7 @@ export class GameManager {
     const state = definition.setup({
       players: record.players.map((p) => p.id),
       config: record.config,
-      seed: record.seed,
+      seed: record.seed as Seed,
       now: this.#now().getTime(),
     });
     assertJson(state, `$state(${record.type}.setup)`);
@@ -393,7 +401,17 @@ export class GameManager {
     return player;
   }
 
+  /** The game as this viewer may see it. Everything sent to clients about a game comes from here. */
   #toView(definition: AnyGameDefinition, record: GameRecord, viewer: PlayerId | null): GameView {
+    const view = this.#buildView(definition, record, viewer);
+    // The default `view` shows the whole state, so a game that keeps the seed there and forgets `view` would leak it.
+    if (JSON.stringify(view).includes(record.seed)) {
+      throw new Error(`${record.type} would show its seed, which gives away every roll and card: leave it out of view`);
+    }
+    return view;
+  }
+
+  #buildView(definition: AnyGameDefinition, record: GameRecord, viewer: PlayerId | null): GameView {
     const base = {
       id: record.id,
       type: record.type,

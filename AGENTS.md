@@ -125,7 +125,8 @@ weaken a failing test to get there; fix the cause, or say plainly that you could
      from `@gs/sdk/random` for every roll and shuffle; there is no other RNG state to keep. Each scope must be unique
      within a game (such as the round number and, if each player rolls, the player), or the results repeat. Don't write
      your own generator: with a weak one, players can work out hidden cards from the ones they see. The seed is secret,
-     so a game that keeps it needs `view`.
+     so a game that keeps it needs `view`: the server refuses to send anything with the seed in it. Clients can read your code, so
+     assume that they know the scope. Tests make a seed with `testSeed`.
    - Never mutate the state you were given; return a new one. For nested updates, use Immer's
      `produce`, as the existing games do. Add it with `pnpm --filter <package> add --save-exact immer@<version>`,
      pinned like any other dependency. Flat state can keep using spreads.
