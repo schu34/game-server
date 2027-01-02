@@ -28,7 +28,7 @@ export const SIZE = 10;
 /** Every ship and its length. */
 export const SHIPS = { carrier: 5, battleship: 4, cruiser: 3, submarine: 3, destroyer: 2 } as const;
 export type Ship = keyof typeof SHIPS;
-const SHIP_NAMES = Object.keys(SHIPS) as Ship[];
+export const SHIP_NAMES = Object.keys(SHIPS) as Ship[];
 
 /** Rows and columns are numbered from 0, at the top left. */
 export type Cell = { row: number; column: number };
@@ -77,7 +77,7 @@ export type BattleshipView = {
   timedOut: PlayerId[];
 };
 
-const sameCell = (a: Cell, b: Cell) => a.row === b.row && a.column === b.column;
+export const sameCell = (a: Cell, b: Cell) => a.row === b.row && a.column === b.column;
 
 /** The cells a ship covers, some of which may be off the board. */
 export function cellsOf(ship: Ship, { row, column, direction }: Placement): Cell[] {
@@ -86,8 +86,15 @@ export function cellsOf(ship: Ship, { row, column, direction }: Placement): Cell
   );
 }
 
-const isHit = (fleet: Fleet, shot: Cell) =>
-  SHIP_NAMES.some((ship) => cellsOf(ship, fleet[ship]).some((cell) => sameCell(cell, shot)));
+/** The ship on a cell, if any. */
+export const shipAt = (fleet: Partial<Fleet>, cell: Cell): Ship | undefined =>
+  SHIP_NAMES.find((ship) => fleet[ship] && cellsOf(ship, fleet[ship]).some((other) => sameCell(other, cell)));
+
+/** Is this place on the board, and clear of the fleet's other ships? */
+export function canPlace(fleet: Partial<Fleet>, ship: Ship, placement: Placement): boolean {
+  const others = { ...fleet, [ship]: undefined };
+  return cellsOf(ship, placement).every((cell) => cell.row < SIZE && cell.column < SIZE && !shipAt(others, cell));
+}
 
 const sunkShips = (fleet: Fleet, shots: readonly Cell[]) =>
   SHIP_NAMES.filter((ship) => cellsOf(ship, fleet[ship]).every((cell) => shots.some((shot) => sameCell(cell, shot))));
@@ -130,23 +137,17 @@ function parsePlacement(ship: Ship, input: unknown): Result<Placement> {
   if (!cell.ok) return err(`${ship}: ${cell.error}`);
   const { direction } = fieldsOf(input);
   if (direction !== 'across' && direction !== 'down') return err(`${ship}: direction must be "across" or "down"`);
-  const placement: Placement = { ...cell.value, direction };
-  const end = cellsOf(ship, placement).at(-1)!;
-  if (end.row >= SIZE || end.column >= SIZE) return err(`${ship}: doesn't fit on the board there`);
-  return ok(placement);
+  return ok({ ...cell.value, direction });
 }
 
 function parseFleet(input: unknown): Result<Fleet> {
   const ships = fieldsOf(input);
   const fleet: Partial<Fleet> = {};
-  const taken: Cell[] = [];
   for (const ship of SHIP_NAMES) {
     const placement = parsePlacement(ship, ships[ship]);
     if (!placement.ok) return placement;
-    const cells = cellsOf(ship, placement.value);
-    if (cells.some((cell) => taken.some((other) => sameCell(cell, other))))
-      return err(`${ship}: overlaps another ship`);
-    taken.push(...cells);
+    if (!canPlace(fleet, ship, placement.value))
+      return err(`${ship}: must be on the board, and clear of the other ships`);
     fleet[ship] = placement.value;
   }
   return ok(fleet as Fleet);
@@ -164,7 +165,10 @@ function view(state: BattleshipState, viewer: PlayerId | null): BattleshipView {
     placed: state.order.filter((player) => player in state.fleets),
     fleets: perPlayer((player) => (over || player === viewer ? (state.fleets[player] ?? null) : null)),
     shots: perPlayer((player) =>
-      state.shots[player]!.map((shot) => ({ ...shot, hit: isHit(state.fleets[opponentOf(state, player)]!, shot) })),
+      state.shots[player]!.map((shot) => ({
+        ...shot,
+        hit: shipAt(state.fleets[opponentOf(state, player)]!, shot) !== undefined,
+      })),
     ),
     sunk: perPlayer((player) => lostShips(state, player)),
     turn: over || placing ? null : state.turn,

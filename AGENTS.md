@@ -139,6 +139,11 @@ weaken a failing test to get there; fix the cause, or say plainly that you could
    `return`. If a player's options are few enough to list, implement `legalMoves` too (see `games/connect-four`), so that
    clients needn't know the rules. `startGame` and `playMove` then check in your tests that `parseMove`
    accepts every move listed; they can't tell if one is missing. (`defineSimultaneousGame` doesn't have it.)
+
+   **What if there are too many to list?** Export the rule as a function, and call it from both `parseMove` and the UI, so that
+   neither has its own copy (see `canPlace` in `games/battleship` and `beats` in `games/liars-dice`). It should take only what
+   it needs, and all of that must be in the player's own view: a UI doesn't have the state. The server still checks every move.
+
 5. **Declare config honestly.** Describe the options with `defineOptions`, which makes `options`, for clients to show, and
    `parseConfig`, which checks a config and fills in your defaults (see `games/liars-dice`). If some options can't go
    together, call that `parseConfig` in your own, then check the rest. If an option isn't an integer, a boolean or a time

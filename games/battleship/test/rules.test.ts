@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 import { playMove, playTogether, startGame, unwrap } from '@gs/sdk/testing';
 import {
   battleship,
+  canPlace,
   cellsOf,
   SHIPS,
   type BattleshipState,
@@ -76,6 +77,14 @@ describe('battleship placement', () => {
     const carrier = { row: 5, column: 9, direction: 'down', extra: 1 };
     const move = unwrap(battleship.parseMove({ ships: { ...FLEET, carrier, raft: 1 } }, start(), 'a'));
     assert.deepEqual(move, { ships: { ...FLEET, carrier: { row: 5, column: 9, direction: 'down' } } });
+  });
+
+  it('says where a ship can go, ignoring where it is now', () => {
+    const fleet = { destroyer: { row: 0, column: 0, direction: 'across' } } as const;
+    assert.ok(!canPlace(fleet, 'carrier', { row: 0, column: 1, direction: 'down' }), 'overlaps');
+    assert.ok(canPlace(fleet, 'carrier', { row: 0, column: 2, direction: 'down' }));
+    assert.ok(!canPlace(fleet, 'carrier', { row: 6, column: 5, direction: 'down' }), 'off the board');
+    assert.ok(canPlace(fleet, 'destroyer', { row: 0, column: 1, direction: 'across' }), 'it can move');
   });
 
   it('rejects fleets that are malformed, incomplete, off the board or overlapping', () => {
