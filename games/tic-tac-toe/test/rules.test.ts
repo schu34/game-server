@@ -43,11 +43,14 @@ describe('tic-tac-toe rules', () => {
     assert.deepEqual(ticTacToe.parseMove({ cell: 0 }, play([4]), 'p1'), notYourTurn());
   });
 
-  it('lists the empty cells for the player whose turn it is, and resigning for both', () => {
+  it('lists the empty cells as legal moves, only for the player whose turn it is', () => {
     const state = play([4, 0, 8]);
-    const cells = [1, 2, 3, 5, 6, 7].map((cell) => ({ cell }));
-    assert.deepEqual(ticTacToe.legalMoves!(state, 'p2'), [...cells, { resign: true }]);
-    assert.deepEqual(ticTacToe.legalMoves!(state, 'p1'), [{ resign: true }]);
+    assert.deepEqual(
+      ticTacToe.legalMoves!(state, 'p2'),
+      [1, 2, 3, 5, 6, 7].map((cell) => ({ cell })),
+    );
+    assert.deepEqual(ticTacToe.legalMoves!(state, 'p1'), []);
+    assert.deepEqual(ticTacToe.legalMoves!(play([0, 3, 1, 4, 2]), 'p2'), []); // p1 has won
   });
 
   it('lets either player resign, whoever has the turn', () => {
@@ -63,14 +66,6 @@ describe('tic-tac-toe rules', () => {
       assert.deepEqual(ticTacToe.activePlayers(over), []);
     }
     assert.equal(ticTacToe.parseMove({ resign: false }, state, 'p2').ok, false);
-    assert.deepEqual(ticTacToe.parseMove({ resign: false }, state, 'p1'), notYourTurn());
-  });
-
-  it('has a phase that only changes with the turn', () => {
-    assert.deepEqual(
-      [[], [4], [4, 0]].map((cells) => ticTacToe.phase!(play(cells))),
-      [0, 1, 2],
-    );
   });
 
   it('has no time limit unless configured', () => {

@@ -11,13 +11,12 @@
  */
 import { produce } from 'immer';
 import {
-  defineGame,
   defineOptions,
+  defineTurnBasedGame,
   err,
   fieldsOf,
   isIntegerInRange,
   nextPlayer,
-  notYourTurn,
   ok,
   type ConfigOf,
   type Outcome,
@@ -81,7 +80,7 @@ function timeLeftAt(now: number, { timeLeftMs, turn, turnEndsAt }: TicTacToeStat
   return timeLeftMs && turnEndsAt !== null ? { ...timeLeftMs, [turn]: turnEndsAt - now } : timeLeftMs;
 }
 
-export const ticTacToe = defineGame<TicTacToeState, TicTacToeMove, TicTacToeConfig>({
+export const ticTacToe = defineTurnBasedGame<TicTacToeState, TicTacToeMove, TicTacToeConfig>({
   type: 'tic-tac-toe',
   minPlayers: 2,
   maxPlayers: 2,
@@ -100,19 +99,17 @@ export const ticTacToe = defineGame<TicTacToeState, TicTacToeMove, TicTacToeConf
     };
   },
 
-  parseMove(input, state, player): Result<TicTacToeMove> {
+  parseMove(input, state): Result<TicTacToeMove> {
     const { cell, resign } = fieldsOf(input);
     if (resign === true) return ok({ resign });
-    if (player !== state.turn) return notYourTurn();
     if (!isIntegerInRange(cell, 0, 8)) return err('Move must be { "cell": 0-8 } or { "resign": true }');
     if (state.board[cell] !== null) return err(`Cell ${cell} is already taken`);
     return ok({ cell });
   },
 
-  legalMoves({ board, turn }, player): TicTacToeMove[] {
-    const cells = player === turn ? board.flatMap((mark, cell) => (mark === null ? [{ cell }] : [])) : [];
-    return [...cells, { resign: true }];
-  },
+  outOfTurn: (move) => 'resign' in move,
+
+  legalMoves: ({ board }) => board.flatMap((mark, cell): TicTacToeMove[] => (mark === null ? [{ cell }] : [])),
 
   applyMove(state, move, player, { now }) {
     return ok(
@@ -128,20 +125,17 @@ export const ticTacToe = defineGame<TicTacToeState, TicTacToeMove, TicTacToeConf
     );
   },
 
-  activePlayers: (state) => (outcome(state) ? [] : [state.turn]),
-
-  /** The number of turns taken. */
-  phase: ({ board }) => board.filter((mark) => mark !== null).length,
+  turn: (state) => state.turn,
 
   outcome,
 
   /** Each turn may take all the time that the player has left. That makes it a total clock. */
-  phaseTimer: {
+  turnTimer: {
     limitMs: ({ timeLeftMs, turn }) => timeLeftMs && timeLeftMs[turn]!,
-    onTimeout: (state, _missing, { now }) => ({
+    onTimeout: (state, player, { now }) => ({
       ...state,
       timeLeftMs: timeLeftAt(Math.min(now, state.turnEndsAt!), state), // the server may be late
-      forfeit: { player: state.turn, reason: 'timedOut' },
+      forfeit: { player, reason: 'timedOut' },
     }),
   },
 });

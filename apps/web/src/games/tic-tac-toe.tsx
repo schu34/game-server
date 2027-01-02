@@ -6,9 +6,7 @@ import '#src/games/tic-tac-toe.css';
 
 function Board({ view, move, nameOf }: BoardProps<TicTacToeState, TicTacToeMove>) {
   const { board, forfeit } = view.state;
-  // Only resigning is there when it isn't the player's turn.
   const legalMoves = view.legalMoves ?? [];
-  const resign = legalMoves.find((option) => 'resign' in option);
   return (
     <>
       <BoardGrid
@@ -23,9 +21,9 @@ function Board({ view, move, nameOf }: BoardProps<TicTacToeState, TicTacToeMove>
           return { label: mark ?? 'empty', content: mark, onClick: legal && (() => move(legal)) };
         }}
       />
-      {resign && (
+      {view.status === 'active' && view.you !== null && (
         <div className="buttons">
-          <button type="button" onClick={() => move(resign)}>
+          <button type="button" onClick={() => move({ resign: true })}>
             Resign
           </button>
         </div>

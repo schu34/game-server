@@ -116,7 +116,7 @@ describe('tic-tac-toe end to end over HTTP + SSE', () => {
     const o = await join(games, game.id, 'Olive');
     const view = (await o.get())!;
     assert.ok(view.status === 'active');
-    assert.deepEqual(view.legalMoves, [{ resign: true }]);
+    assert.deepEqual(view.legalMoves, []);
     const final = await o.move({ resign: true }, view.phase);
     assert.equal(final.status, 'finished');
     assert.deepEqual(final.outcome, { winners: ['p1'] });
