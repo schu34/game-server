@@ -201,3 +201,22 @@ weaken a failing test to get there; fix the cause, or say plainly that you could
 Keep commits small and readable, one idea each. Review fixes go in new commits titled
 `Address review: …`, not amended into old ones. The PRs are a stack managed with `gh stack`: push
 with `gh stack push`, not plain `git push`.
+
+## Preview deploys
+
+Render deploys `main` as the `game-server` service. A PR gets its own copy only if it has the `render-preview` label,
+so add the label only when asked to:
+
+```
+gh pr edit <number> --add-label render-preview      # create the preview
+gh pr edit <number> --remove-label render-preview   # delete it
+```
+
+Render rebuilds the preview on every push, and deletes it when the PR is merged or closed. When asked for a preview, wait
+for its deploy to finish, then give its URL. To find it, list the Render services with previews included.
+If none appears, check that the service's `previews.generation` is still `manual`. That's set in the Render dashboard
+(Previews > Pull Request Previews), not in this repo.
+
+A preview copies the service's environment variables. There are none today, so each preview keeps its own games in memory,
+and loses them when it restarts. If `game-server` is ever given a `DATABASE_URL`, its previews would share that
+database: give them their own first.
