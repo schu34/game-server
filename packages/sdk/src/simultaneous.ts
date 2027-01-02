@@ -16,9 +16,9 @@ import {
   type Result,
   type SetupContext,
   type TransitionContext,
-} from './index.ts';
-import type { Options } from './options.ts';
-import { withPhaseTimer, type TimedState } from './phase-timer.ts';
+} from '#src/index.ts';
+import type { Options } from '#src/options.ts';
+import { withPhaseTimer, type TimedState } from '#src/phase-timer.ts';
 
 export type Decisions<TDecision extends Json> = { [player: PlayerId]: TDecision };
 

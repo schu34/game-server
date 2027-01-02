@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { defineGame, err, ErrorCode, noConfig, notYourTurn, ok, type GameView, type Json } from '@gs/sdk';
-import { GameError, GameManager, GameRegistry, MemoryStore } from '../src/index.ts';
-import { assertJson } from '../src/core/json.ts';
-import { counterGame, secretPickGame, type CounterState, type SecretPickState } from './fixtures/games.ts';
-import { LEVEL, captureLogger } from './fixtures/logger.ts';
-import { moveNow } from './fixtures/move-now.ts';
+import { GameError, GameManager, GameRegistry, MemoryStore } from '#src/index.ts';
+import { assertJson } from '#src/core/json.ts';
+import { counterGame, secretPickGame, type CounterState, type SecretPickState } from '#test/fixtures/games.ts';
+import { LEVEL, captureLogger } from '#test/fixtures/logger.ts';
+import { moveNow } from '#test/fixtures/move-now.ts';
 
 function setup() {
   const registry = new GameRegistry().register(counterGame).register(secretPickGame);

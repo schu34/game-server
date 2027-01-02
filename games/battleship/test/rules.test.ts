@@ -10,7 +10,7 @@ import {
   type BattleshipView,
   type Cell,
   type Fleet,
-} from '../src/index.ts';
+} from '#src/index.ts';
 
 /** One ship in each of the first five rows, from the left edge. */
 const FLEET: Fleet = {

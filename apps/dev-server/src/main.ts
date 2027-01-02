@@ -3,8 +3,8 @@ import type { AddressInfo } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { pino } from 'pino';
 import pretty from 'pino-pretty';
-import { buildServer } from './app.ts';
-import { createStore } from './store.ts';
+import { buildServer } from '#src/app.ts';
+import { createStore } from '#src/store.ts';
 
 const port = Number(process.env.PORT ?? 3000);
 

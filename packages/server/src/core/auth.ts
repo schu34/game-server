@@ -1,5 +1,5 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
-import type { PlayerRecord } from './record.ts';
+import type { PlayerRecord } from '#src/core/record.ts';
 
 /** Issue a new random player key. Only the hash should be stored. */
 export function issueKey(): { key: string; keyHash: string } {

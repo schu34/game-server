@@ -9,13 +9,13 @@ import {
   type PlayerId,
   type Seed,
 } from '@gs/sdk';
-import { findPlayerByKey, issueKey } from './auth.ts';
-import { GameError } from './errors.ts';
-import { assertJson } from './json.ts';
-import { defaultLogger, type Logger } from '../log.ts';
-import type { GameRecord, LobbyRecord, MoveRecord, PlayerRecord, StartedRecord } from './record.ts';
-import type { AnyGameDefinition, GameRegistry } from './registry.ts';
-import { MemoryStore, type GameDeadline, type GameStore, type GameUpdate } from './store.ts';
+import { findPlayerByKey, issueKey } from '#src/core/auth.ts';
+import { GameError } from '#src/core/errors.ts';
+import { assertJson } from '#src/core/json.ts';
+import { defaultLogger, type Logger } from '#src/log.ts';
+import type { GameRecord, LobbyRecord, MoveRecord, PlayerRecord, StartedRecord } from '#src/core/record.ts';
+import type { AnyGameDefinition, GameRegistry } from '#src/core/registry.ts';
+import { MemoryStore, type GameDeadline, type GameStore, type GameUpdate } from '#src/core/store.ts';
 
 export type GameManagerOptions = {
   registry: GameRegistry;

@@ -10,7 +10,7 @@ import {
   type Decision,
   type UndercutGame,
   type UndercutState,
-} from '../src/index.ts';
+} from '#src/index.ts';
 
 function start(players: string[], config: unknown = {}, now = 0): UndercutState {
   return startGame(undercut, players, config, { now });

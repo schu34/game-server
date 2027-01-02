@@ -7,9 +7,9 @@ import { join } from 'node:path';
 import { after, before, describe, it, type TestContext } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { ErrorCode, type ErrorResponse, type GameView } from '@gs/sdk';
-import { createGameApp, createGameServer, GameManager, GameRegistry, MemoryStore } from '../src/index.ts';
-import { counterGame, secretPickGame, type SecretPickState } from './fixtures/games.ts';
-import { LEVEL, captureLogger } from './fixtures/logger.ts';
+import { createGameApp, createGameServer, GameManager, GameRegistry, MemoryStore } from '#src/index.ts';
+import { counterGame, secretPickGame, type SecretPickState } from '#test/fixtures/games.ts';
+import { LEVEL, captureLogger } from '#test/fixtures/logger.ts';
 
 const { logger, entries } = captureLogger();
 const { server } = createGameServer({

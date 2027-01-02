@@ -32,7 +32,9 @@ weaken a failing test to get there; fix the cause, or say plainly that you could
   - Only erasable syntax: no `enum`, no `namespace`, no constructor parameter properties. For an
     enum, use an `as const` object plus a type of the same name (see `ErrorCode` in
     `packages/sdk/src/index.ts`).
-  - Relative imports include the `.ts` extension. Type-only imports use `import type` (or
+  - Import a package's own files from its root, with the extension: `#src/core/errors.ts`, never `./errors.ts`. ESLint
+    rejects relative imports, because they could reach into another package. The `imports` field in each
+    `package.json` defines `#src/*`, and `#test/*` where tests share files. Type-only imports use `import type` (or
     `type` on the specifier), because `verbatimModuleSyntax` is on.
 - **Respect the dependency boundaries** in the README table. Each package's `package.json` declares
   what it may depend on (internal packages as `workspace:*`), and pnpm enforces it: an undeclared
@@ -106,8 +108,8 @@ weaken a failing test to get there; fix the cause, or say plainly that you could
 ## Creating a new game
 
 1. **Scaffold** `games/<name>/` with `src/index.ts` and `test/rules.test.ts`, plus a `package.json`
-   named `@gs/game-<name>` with `"type": "module"`, `"exports": "./src/index.ts"` and one dependency,
-   `"@gs/sdk": "workspace:*"`. Copy `games/two-thirds` or `games/tic-tac-toe` as a starting point.
+   named `@gs/game-<name>` with `"type": "module"`, `"imports": { "#src/*": "./src/*" }`,
+   `"exports": "./src/index.ts"` and one dependency, `"@gs/sdk": "workspace:*"`. Copy `games/two-thirds` or `games/tic-tac-toe` as a starting point.
    Run `pnpm install` so the workspace link exists.
 2. **Pick the shape.**
    - Players take turns → `defineTurnBasedGame` (see `games/tic-tac-toe`). It rejects moves out of turn.

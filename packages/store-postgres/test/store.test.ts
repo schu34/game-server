@@ -8,7 +8,7 @@ import { after, before, describe, it } from 'node:test';
 import type { GameRecord, Logger } from '@gs/server';
 import { testStoreContract } from '@gs/server/store-contract';
 import { Client, type PoolConfig } from 'pg';
-import { PostgresStore } from '../src/index.ts';
+import { PostgresStore } from '#src/index.ts';
 
 const url = process.env.TEST_DATABASE_URL;
 if (url) {

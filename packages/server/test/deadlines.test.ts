@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { describe, it, type TestContext } from 'node:test';
 import { defineGame, defineSimultaneousGame, ErrorCode, noConfig, ok } from '@gs/sdk';
-import { GameError, GameManager, GameRegistry, MemoryStore, type GameStore, type Logger } from '../src/index.ts';
-import { CasStore } from './fixtures/cas-store.ts';
-import { counterGame, secretPickGame, type CounterState } from './fixtures/games.ts';
-import { captureLogger, LEVEL } from './fixtures/logger.ts';
-import { moveNow } from './fixtures/move-now.ts';
+import { GameError, GameManager, GameRegistry, MemoryStore, type GameStore, type Logger } from '#src/index.ts';
+import { CasStore } from '#test/fixtures/cas-store.ts';
+import { counterGame, secretPickGame, type CounterState } from '#test/fixtures/games.ts';
+import { captureLogger, LEVEL } from '#test/fixtures/logger.ts';
+import { moveNow } from '#test/fixtures/move-now.ts';
 
 const T0 = 1_000_000;
 

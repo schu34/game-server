@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 import { GameServer } from '@gs/client';
-import { createAndJoin, useSeat } from '../src/index.ts';
+import { createAndJoin, useSeat } from '#src/index.ts';
 
 /** A server where the nth player to join gets the id `pn` and the key `kn`. */
 function fakeServer(): GameServer {

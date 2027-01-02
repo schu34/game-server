@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { describe, it } from 'node:test';
 import { ErrorCode } from '@gs/sdk';
-import { GameError, type GameRecord, type GameStore, type StartedRecord } from '../../src/index.ts';
+import { GameError, type GameRecord, type GameStore, type StartedRecord } from '#src/index.ts';
 
 /** A started game whose state is a list, to which each test update appends. */
 function newRecord(): StartedRecord {

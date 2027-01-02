@@ -12,7 +12,7 @@ import {
   type CheckersState,
   type Color,
   type Piece,
-} from '../src/index.ts';
+} from '#src/index.ts';
 
 /** A board from a picture, top row first: `b` and `r` are men, `B` and `R` kings, `.` is empty. Missing rows are empty. */
 const board = (...rows: string[]): Board =>

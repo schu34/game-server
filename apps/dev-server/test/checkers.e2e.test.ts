@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { CheckersMove, CheckersState } from '@gs/game-checkers';
-import { useTestServer } from './test-server.ts';
+import { useTestServer } from '#test/test-server.ts';
 
 const { connect } = useTestServer();
 

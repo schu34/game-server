@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type { BlackjackView, HandResult } from '@gs/game-blackjack';
 import type { StartedGameView } from '@gs/sdk';
-import { blackjackUi } from '../src/games/blackjack.tsx';
+import { blackjackUi } from '#src/games/blackjack.tsx';
 
 const result = (hand: number): HandResult => ({
   hand,

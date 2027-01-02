@@ -9,8 +9,8 @@ import {
   type Result,
   type SimultaneousState,
   type SimultaneousView,
-} from '../src/index.ts';
-import { testSeed, unwrap } from '../src/testing.ts';
+} from '#src/index.ts';
+import { testSeed, unwrap } from '#src/testing.ts';
 
 // Each round every (non-eliminated) player picks a number; it's added to their total.
 type SumState = {

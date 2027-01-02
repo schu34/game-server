@@ -1,12 +1,12 @@
 import { useState, type SubmitEvent } from 'react';
 import { useGame, useSeat, useSecondsLeft, type LiveGame, type SeatControls } from '@gs/react';
 import type { GameTypeInfo, GameView, Json } from '@gs/sdk';
-import type { GameUi } from './game-ui.ts';
-import { games } from './games.ts';
-import { NameInput, rememberName } from './NameInput.tsx';
-import { settingsOf } from './options.ts';
-import { server, useGameTypes } from './server.ts';
-import { nameOf, statusOf } from './status.ts';
+import type { GameUi } from '#src/game-ui.ts';
+import { games } from '#src/games.ts';
+import { NameInput, rememberName } from '#src/NameInput.tsx';
+import { settingsOf } from '#src/options.ts';
+import { server, useGameTypes } from '#src/server.ts';
+import { nameOf, statusOf } from '#src/status.ts';
 
 /** One game, from the lobby to its result, for a player or a spectator. */
 export function GameScreen({ gameId }: { gameId: string }) {

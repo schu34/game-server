@@ -6,7 +6,7 @@ import {
   type GameRecord,
   type GameStore,
   type GameUpdate,
-} from '../../src/index.ts';
+} from '#src/index.ts';
 
 /**
  * A store that works like a database with compare-and-set: it loads, runs `fn`, and saves only if the

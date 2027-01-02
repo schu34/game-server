@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { playTogether, startGame, unwrap } from '@gs/sdk/testing';
-import { scoreRound, twoThirds, type TwoThirdsState } from '../src/index.ts';
+import { scoreRound, twoThirds, type TwoThirdsState } from '#src/index.ts';
 
 function start(players: string[], config: unknown = {}, now = 0): TwoThirdsState {
   return startGame(twoThirds, players, config, { now });

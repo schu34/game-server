@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 import type { LiarsDiceMove, LiarsDiceState, LiarsDiceView } from '@gs/game-liars-dice';
 import type { GameView } from '@gs/sdk';
 import { MemoryStore, type StartedRecord } from '@gs/server';
-import { useTestServer } from './test-server.ts';
+import { useTestServer } from '#test/test-server.ts';
 
 const store = new MemoryStore();
 const { connect } = useTestServer({ store });

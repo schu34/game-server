@@ -6,7 +6,7 @@
  *   pnpm run demo:blackjack [url]     # in another (default http://localhost:3000)
  */
 import { GameServer, type PlayerSession } from '@gs/client';
-import { handValue, type BlackjackMove, type BlackjackView, type Card, type VisibleCard } from '../src/index.ts';
+import { handValue, type BlackjackMove, type BlackjackView, type Card, type VisibleCard } from '#src/index.ts';
 
 const baseUrl = process.argv[2] ?? 'http://localhost:3000';
 const NAMES = ['Ada', 'Ben', 'Cy'];

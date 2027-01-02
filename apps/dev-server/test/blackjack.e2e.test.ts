@@ -4,7 +4,7 @@ import { MemoryStore, type StartedRecord } from '@gs/server';
 import type { GameView } from '@gs/sdk';
 import type { PlayerSession } from '@gs/client';
 import { handValue, type BlackjackMove, type BlackjackState, type BlackjackView } from '@gs/game-blackjack';
-import { useTestServer } from './test-server.ts';
+import { useTestServer } from '#test/test-server.ts';
 
 const store = new MemoryStore();
 const { connect } = useTestServer({ store });

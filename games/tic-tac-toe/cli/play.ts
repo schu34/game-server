@@ -7,7 +7,7 @@
  */
 import type { GameView } from '@gs/sdk';
 import { GameServer } from '@gs/client';
-import { renderBoard, type TicTacToeMove, type TicTacToeState } from '../src/index.ts';
+import { renderBoard, type TicTacToeMove, type TicTacToeState } from '#src/index.ts';
 
 const baseUrl = process.argv[2] ?? 'http://localhost:3000';
 const server = new GameServer(baseUrl);

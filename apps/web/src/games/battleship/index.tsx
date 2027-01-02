@@ -15,10 +15,10 @@ import {
   type VisibleShot,
 } from '@gs/game-battleship';
 import type { PlayerId } from '@gs/sdk';
-import { BoardGrid } from '../../BoardGrid.tsx';
-import { defineGameUi, type BoardProps } from '../../game-ui.ts';
-import { randomFleet } from './fleet.ts';
-import './battleship.css';
+import { BoardGrid } from '#src/BoardGrid.tsx';
+import { defineGameUi, type BoardProps } from '#src/game-ui.ts';
+import { randomFleet } from '#src/games/battleship/fleet.ts';
+import '#src/games/battleship/battleship.css';
 
 type Props = BoardProps<BattleshipView, BattleshipMove>;
 

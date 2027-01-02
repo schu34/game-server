@@ -2,10 +2,10 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GameClientError, PlayerSession } from '@gs/client';
 import type { GameView, LobbyGameView, StartedGameView } from '@gs/sdk';
-import { defineGameUi } from '../src/game-ui.ts';
-import { GameScreen } from '../src/GameScreen.tsx';
-import { games } from '../src/games.ts';
-import { server } from '../src/server.ts';
+import { defineGameUi } from '#src/game-ui.ts';
+import { GameScreen } from '#src/GameScreen.tsx';
+import { games } from '#src/games.ts';
+import { server } from '#src/server.ts';
 
 games['some-game'] = defineGameUi({
   title: 'Some game',

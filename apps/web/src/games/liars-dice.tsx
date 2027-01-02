@@ -1,8 +1,8 @@
 import type { SubmitEvent } from 'react';
 import { usePhaseState } from '@gs/react';
 import { beats, diceInPlay, type LiarsDiceMove, type LiarsDiceView, type RoundResult } from '@gs/game-liars-dice';
-import { defineGameUi, type BoardProps } from '../game-ui.ts';
-import './liars-dice.css';
+import { defineGameUi, type BoardProps } from '#src/game-ui.ts';
+import '#src/games/liars-dice.css';
 
 type Props = BoardProps<LiarsDiceView, LiarsDiceMove>;
 

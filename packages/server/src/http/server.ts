@@ -10,11 +10,11 @@ import { routePath } from 'hono/route';
 import { streamSSE } from 'hono/streaming';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import { ErrorCode, type ErrorResponse } from '@gs/sdk';
-import { GameError } from '../core/errors.ts';
-import { GameManager } from '../core/manager.ts';
-import type { GameRegistry } from '../core/registry.ts';
-import type { GameStore } from '../core/store.ts';
-import { defaultLogger, type Logger } from '../log.ts';
+import { GameError } from '#src/core/errors.ts';
+import { GameManager } from '#src/core/manager.ts';
+import type { GameRegistry } from '#src/core/registry.ts';
+import type { GameStore } from '#src/core/store.ts';
+import { defaultLogger, type Logger } from '#src/log.ts';
 
 export type GameServerOptions = {
   registry: GameRegistry;

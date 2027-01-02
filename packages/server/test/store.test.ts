@@ -1,7 +1,7 @@
 import type { JsonObject } from '@gs/sdk';
-import { MemoryStore, type GameStore } from '../src/index.ts';
-import { CasStore } from './fixtures/cas-store.ts';
-import { testStoreContract } from './fixtures/store-contract.ts';
+import { MemoryStore, type GameStore } from '#src/index.ts';
+import { CasStore } from '#test/fixtures/cas-store.ts';
+import { testStoreContract } from '#test/fixtures/store-contract.ts';
 
 testStoreContract('MemoryStore', () => new MemoryStore());
 

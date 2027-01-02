@@ -13,6 +13,15 @@ export default defineConfig(
         'error',
         { argsIgnorePattern: '^_', varsIgnorePattern: '^_', destructuredArrayIgnorePattern: '^_' },
       ],
+      // A relative path could reach into another package without declaring it. `#src/` can't leave its own.
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            ':matches(ImportDeclaration, ExportNamedDeclaration, ExportAllDeclaration, ImportExpression, TSImportType)[source.value=/^[.\\u002F]|\\u002F\\.\\.\\u002F/]',
+          message: "Import this package's own files as '#src/…' or '#test/…', and other packages by name.",
+        },
+      ],
     },
   },
   {

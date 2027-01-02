@@ -7,7 +7,7 @@
  */
 import type { GameView, SimultaneousView } from '@gs/sdk';
 import { GameServer, type PlayerSession } from '@gs/client';
-import { cycleOf, type Decision, type UndercutGame } from '../src/index.ts';
+import { cycleOf, type Decision, type UndercutGame } from '#src/index.ts';
 
 const baseUrl = process.argv[2] ?? 'http://localhost:3000';
 const NAMES = ['Ada', 'Ben', 'Cy', 'Dee', 'Eli'];

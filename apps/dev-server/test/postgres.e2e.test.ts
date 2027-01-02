@@ -15,7 +15,7 @@ import type { TicTacToeMove, TicTacToeState } from '@gs/game-tic-tac-toe';
 import type { TwoThirdsGame } from '@gs/game-two-thirds';
 import type { Json, SimultaneousView } from '@gs/sdk';
 import { Client } from 'pg';
-import { moveNow } from './move-now.ts';
+import { moveNow } from '#test/move-now.ts';
 
 const MAIN = fileURLToPath(new URL('../src/main.ts', import.meta.url));
 

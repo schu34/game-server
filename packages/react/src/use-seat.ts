@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import type { GameServer, PlayerSession, Spectator } from '@gs/client';
 import type { Json } from '@gs/sdk';
-import { addSeat, chooseSeat, savedSeats, tabSeat, type SavedSeat } from './seats.ts';
+import { addSeat, chooseSeat, savedSeats, tabSeat, type SavedSeat } from '#src/seats.ts';
 
 export type SeatControls<TState extends Json, TMove extends Json> = {
   /** This tab's seat in the game, or null if it's only watching. */

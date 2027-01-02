@@ -9,8 +9,8 @@
  * check them against `Json`.
  */
 
-import type { Options } from './options.ts';
-import { withPhaseTimer, type PhaseTimer, type TimedState } from './phase-timer.ts';
+import type { Options } from '#src/options.ts';
+import { withPhaseTimer, type PhaseTimer, type TimedState } from '#src/phase-timer.ts';
 
 /** Any JSON value. Read-only, so code that handles a value of unknown shape can't change it by accident. */
 export type Json = null | boolean | number | string | readonly Json[] | JsonObject;
@@ -276,8 +276,8 @@ export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];
 
 export type ErrorResponse = { error: { code: ErrorCode; message: string } };
 
-export * from './options.ts';
-export type { PhaseTimer, TimedState } from './phase-timer.ts';
-export * from './simultaneous.ts';
-export * from './turn-based.ts';
-export * from './validate.ts';
+export * from '#src/options.ts';
+export type { PhaseTimer, TimedState } from '#src/phase-timer.ts';
+export * from '#src/simultaneous.ts';
+export * from '#src/turn-based.ts';
+export * from '#src/validate.ts';

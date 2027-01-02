@@ -5,8 +5,8 @@
  */
 import { sha256 } from '@noble/hashes/sha2.js';
 import { createView, utf8ToBytes } from '@noble/hashes/utils.js';
-import type { Seed } from './index.ts';
-import { isIntegerInRange } from './validate.ts';
+import type { Seed } from '#src/index.ts';
+import { isIntegerInRange } from '#src/validate.ts';
 
 export type SeededRandom = {
   /** An integer from `min` to `max` (inclusive), each equally likely. */
