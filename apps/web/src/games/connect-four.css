@@ -1,0 +1,40 @@
+.connect-four {
+  max-width: 480px;
+  gap: 0;
+  padding: 6px;
+  border-radius: 12px;
+  background: #2459c4;
+}
+
+.connect-four .square {
+  border: 0;
+  background: transparent;
+}
+
+.connect-four .square:focus-visible {
+  outline-color: #ffffff;
+  outline-offset: -3px;
+}
+
+.connect-four .disc {
+  width: 82%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--bg);
+}
+
+.connect-four .square:not([aria-disabled='true']):hover .disc {
+  box-shadow: 0 0 0 3px #ffffff;
+}
+
+.connect-four .red {
+  background: #d6382c;
+}
+
+.connect-four .yellow {
+  background: #ffd23f;
+}
+
+.connect-four .last {
+  box-shadow: 0 0 0 4px #ffffff;
+}
