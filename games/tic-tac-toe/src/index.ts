@@ -7,14 +7,14 @@
  */
 import { produce } from 'immer';
 import {
+  defineOptions,
   defineTurnBasedGame,
   err,
   fieldsOf,
   isIntegerInRange,
-  isValidTimeLimit,
   nextPlayer,
   ok,
-  parseOptions,
+  type ConfigOf,
   type Outcome,
   type PlayerId,
   type Result,
@@ -34,7 +34,10 @@ export type TicTacToeState = TimedState & {
   timedOut: PlayerId | null;
 };
 
-export type TicTacToeConfig = { turnTimeMs: number | null };
+const { options, parseConfig } = defineOptions({
+  turnTimeMs: { type: 'timeLimit', label: 'Time per turn' },
+});
+export type TicTacToeConfig = ConfigOf<typeof options>;
 
 export type TicTacToeMove = { cell: number };
 
@@ -55,16 +58,6 @@ export function winningMark(board: readonly Cell[]): Mark | null {
 
 const opponentOf = (state: TicTacToeState, player: PlayerId): PlayerId => nextPlayer(Object.keys(state.marks), player);
 
-function parseConfig(input: unknown): Result<TicTacToeConfig> {
-  const options = parseOptions(input, { turnTimeMs: null });
-  if (!options.ok) return options;
-  const { turnTimeMs } = options.value;
-  if (!isValidTimeLimit(turnTimeMs)) {
-    return err('turnTimeMs must be a positive integer or null');
-  }
-  return ok({ turnTimeMs });
-}
-
 function outcome(state: TicTacToeState): Outcome | null {
   if (state.timedOut !== null) return { winners: [opponentOf(state, state.timedOut)] };
   const mark = winningMark(state.board);
@@ -79,6 +72,7 @@ export const ticTacToe = defineTurnBasedGame<TicTacToeState, TicTacToeMove, TicT
   type: 'tic-tac-toe',
   minPlayers: 2,
   maxPlayers: 2,
+  options,
   parseConfig,
 
   setup({ players, config: { turnTimeMs } }) {

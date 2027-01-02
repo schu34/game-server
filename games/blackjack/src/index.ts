@@ -15,12 +15,12 @@
  */
 import { produce } from 'immer';
 import {
+  defineOptions,
   defineTurnBasedGame,
   err,
   fieldsOf,
-  isIntegerInRange,
   ok,
-  parseOptions,
+  type ConfigOf,
   type Outcome,
   type PlayerId,
   type Result,
@@ -30,9 +30,11 @@ import { seededRandom } from '@gs/sdk/random';
 /** Rank then suit, e.g. "AS", "TD", "7H". */
 export type Card = string;
 
-export const MAX_HANDS = 20;
+const { options, parseConfig } = defineOptions({
+  hands: { type: 'integer', label: 'Hands', min: 1, max: 20, default: 5 },
+});
+export type Config = ConfigOf<typeof options>;
 
-export type Config = { hands: number };
 export type BlackjackMove = { action: 'hit' | 'stand' };
 
 /** `in` can still act. The rest are done for this hand. */
@@ -199,15 +201,8 @@ export const blackjack = defineTurnBasedGame<BlackjackState, BlackjackMove, Conf
   minPlayers: 1,
   maxPlayers: 6, // one deck is always enough: six busts and a dealer can't use all 52 cards
 
-  parseConfig(input): Result<Config> {
-    const options = parseOptions(input, { hands: 5 });
-    if (!options.ok) return options;
-    const { hands } = options.value;
-    if (!isIntegerInRange(hands, 1, MAX_HANDS)) {
-      return err(`hands must be an integer from 1 to ${MAX_HANDS}`);
-    }
-    return ok({ hands });
-  },
+  options,
+  parseConfig,
 
   setup({ players, config, seed }) {
     const state: BlackjackState = {

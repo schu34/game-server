@@ -17,6 +17,7 @@ import {
   type SetupContext,
   type TransitionContext,
 } from './index.ts';
+import type { Options } from './options.ts';
 import { withPhaseTimer, type TimedState } from './phase-timer.ts';
 
 export type Decisions<TDecision extends Json> = { [player: PlayerId]: TDecision };
@@ -40,6 +41,8 @@ export type SimultaneousGameDefinition<TState extends Json, TDecision extends Js
   maxPlayers: number;
   /** Validate untrusted config, as in `GameDefinition.parseConfig`; use `noConfig` if the game takes none. */
   parseConfig(input: unknown): Result<TConfig>;
+  /** What `parseConfig` accepts, as in `GameDefinition.options`. */
+  options?: Options;
 
   /** Initial game state. */
   setup(ctx: SetupContext<TConfig>): TState;
@@ -118,6 +121,7 @@ export function defineSimultaneousGame<TState extends Json, TDecision extends Js
     minPlayers: spec.minPlayers,
     maxPlayers: spec.maxPlayers,
     parseConfig: spec.parseConfig,
+    ...(spec.options && { options: spec.options }),
 
     setup(ctx) {
       return { players: ctx.players, round: 1, decisions: {}, game: spec.setup(ctx), turnEndsAt: null };

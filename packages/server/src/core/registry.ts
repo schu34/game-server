@@ -27,10 +27,11 @@ export class GameRegistry {
   }
 
   list(): GameTypeInfo[] {
-    return [...this.#definitions.values()].map(({ type, minPlayers, maxPlayers }) => ({
+    return [...this.#definitions.values()].map(({ type, minPlayers, maxPlayers, options }) => ({
       type,
       minPlayers,
       maxPlayers,
+      ...(options && { options }),
     }));
   }
 }
