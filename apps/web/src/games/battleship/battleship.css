@@ -1,0 +1,74 @@
+.seas {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 16px;
+}
+
+.seas section,
+.placing {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+}
+
+.placing .sea {
+  max-width: 420px;
+}
+
+.sea {
+  gap: 1px;
+}
+
+.sea .square {
+  border-radius: 2px;
+  background: #cfe3f1;
+  border-color: #9dbdd3;
+  color: #1d3b4f;
+  font-weight: 700;
+}
+
+.sea .ship {
+  background: #6b7780;
+  color: #ffffff;
+}
+
+.sea .hit {
+  background: #b83224;
+  color: #ffffff;
+}
+
+.sea .last {
+  box-shadow: inset 0 0 0 2px #ffd84d;
+}
+
+.sea .square:focus-visible {
+  z-index: 1;
+}
+
+.ship-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.9rem;
+}
+
+.ship-list .sunk {
+  color: var(--error);
+  text-decoration: line-through;
+}
+
+.ship-choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.ship-choice label {
+  min-height: 32px;
+}

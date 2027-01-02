@@ -242,6 +242,9 @@ importers:
       '@gs/client':
         specifier: workspace:*
         version: link:../../packages/client
+      '@gs/game-battleship':
+        specifier: workspace:*
+        version: link:../../games/battleship
       '@gs/game-checkers':
         specifier: workspace:*
         version: link:../../games/checkers
