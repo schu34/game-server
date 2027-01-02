@@ -3,16 +3,21 @@
  *
  * - A move is `{ "cell": 0-8 }`, counted along the rows from the top left. The cell must be empty.
  * - Three in a row, column or diagonal wins. A full board without one is a draw.
- * - With `turnTimeMs` set, running out of time loses the game. By default there is no limit.
+ * - `{ "resign": true }` loses the game. Either player can do it, whoever's turn it is.
+ * - With `playerTimeMs` set, each player has that long for all their moves together, like on a chess clock: it only runs
+ *   down on their turn, and running out loses the game. By default there is no limit.
+ *
+ * It's more than tic-tac-toe needs: it's here to try out a game with a total clock and a move made out of turn.
  */
 import { produce } from 'immer';
 import {
+  defineGame,
   defineOptions,
-  defineTurnBasedGame,
   err,
   fieldsOf,
   isIntegerInRange,
   nextPlayer,
+  notYourTurn,
   ok,
   type ConfigOf,
   type Outcome,
@@ -28,18 +33,21 @@ export type TicTacToeState = TimedState & {
   board: Cell[];
   marks: { [player: PlayerId]: Mark };
   turn: PlayerId;
-  /** Time allowed per turn, or null for no limit. */
-  turnTimeMs: number | null;
-  /** The player who ran out of time, and so lost. */
-  timedOut: PlayerId | null;
+  /**
+   * How long each player had left at the start of this turn, or null for no limit. `turnEndsAt` says when whoever's turn
+   * it is will run out.
+   */
+  timeLeftMs: { [player: PlayerId]: number } | null;
+  /** Who lost without the board deciding it, and how. */
+  forfeit: { player: PlayerId; reason: 'resigned' | 'timedOut' } | null;
 };
 
 const { options, parseConfig } = defineOptions({
-  turnTimeMs: { type: 'timeLimit', label: 'Time per turn' },
+  playerTimeMs: { type: 'timeLimit', label: 'Time per player' },
 });
 export type TicTacToeConfig = ConfigOf<typeof options>;
 
-export type TicTacToeMove = { cell: number };
+export type TicTacToeMove = { cell: number } | { resign: true };
 
 // prettier-ignore
 const LINES = [
@@ -59,7 +67,7 @@ export function winningMark(board: readonly Cell[]): Mark | null {
 const opponentOf = (state: TicTacToeState, player: PlayerId): PlayerId => nextPlayer(Object.keys(state.marks), player);
 
 function outcome(state: TicTacToeState): Outcome | null {
-  if (state.timedOut !== null) return { winners: [opponentOf(state, state.timedOut)] };
+  if (state.forfeit) return { winners: [opponentOf(state, state.forfeit.player)] };
   const mark = winningMark(state.board);
   if (mark) {
     const winner = Object.keys(state.marks).find((player) => state.marks[player] === mark)!;
@@ -68,51 +76,73 @@ function outcome(state: TicTacToeState): Outcome | null {
   return state.board.every((cell) => cell !== null) ? { draw: true } : null;
 }
 
-export const ticTacToe = defineTurnBasedGame<TicTacToeState, TicTacToeMove, TicTacToeConfig>({
+/** The time that each player has left, once the turn that is ending has been taken off. */
+function timeLeftAt(now: number, { timeLeftMs, turn, turnEndsAt }: TicTacToeState): TicTacToeState['timeLeftMs'] {
+  return timeLeftMs && turnEndsAt !== null ? { ...timeLeftMs, [turn]: turnEndsAt - now } : timeLeftMs;
+}
+
+export const ticTacToe = defineGame<TicTacToeState, TicTacToeMove, TicTacToeConfig>({
   type: 'tic-tac-toe',
   minPlayers: 2,
   maxPlayers: 2,
   options,
   parseConfig,
 
-  setup({ players, config: { turnTimeMs } }) {
+  setup({ players, config: { playerTimeMs } }) {
     const [x, o] = players as [PlayerId, PlayerId];
     return {
       board: Array<Cell>(9).fill(null),
       marks: { [x]: 'X', [o]: 'O' },
       turn: x,
-      turnTimeMs,
+      timeLeftMs: playerTimeMs === null ? null : { [x]: playerTimeMs, [o]: playerTimeMs },
       turnEndsAt: null,
-      timedOut: null,
+      forfeit: null,
     };
   },
 
-  parseMove(input, state): Result<TicTacToeMove> {
-    const { cell } = fieldsOf(input);
-    if (!isIntegerInRange(cell, 0, 8)) return err('Move must be { "cell": 0-8 }');
+  parseMove(input, state, player): Result<TicTacToeMove> {
+    const { cell, resign } = fieldsOf(input);
+    if (resign === true) return ok({ resign });
+    if (player !== state.turn) return notYourTurn();
+    if (!isIntegerInRange(cell, 0, 8)) return err('Move must be { "cell": 0-8 } or { "resign": true }');
     if (state.board[cell] !== null) return err(`Cell ${cell} is already taken`);
     return ok({ cell });
   },
 
-  legalMoves: ({ board }) => board.flatMap((mark, cell): TicTacToeMove[] => (mark === null ? [{ cell }] : [])),
+  legalMoves({ board, turn }, player): TicTacToeMove[] {
+    const cells = player === turn ? board.flatMap((mark, cell) => (mark === null ? [{ cell }] : [])) : [];
+    return [...cells, { resign: true }];
+  },
 
-  applyMove(state, { cell }, player) {
+  applyMove(state, move, player, { now }) {
     return ok(
       produce(state, (draft) => {
-        draft.board[cell] = state.marks[player]!;
+        draft.timeLeftMs = timeLeftAt(now, state);
+        if ('resign' in move) {
+          draft.forfeit = { player, reason: 'resigned' };
+          return;
+        }
+        draft.board[move.cell] = state.marks[player]!;
         draft.turn = opponentOf(state, player);
       }),
     );
   },
 
-  turn: (state) => state.turn,
+  activePlayers: (state) => (outcome(state) ? [] : [state.turn]),
+
+  /** The number of turns taken. */
+  phase: ({ board }) => board.filter((mark) => mark !== null).length,
 
   outcome,
 
-  turnTimer: {
-    limitMs: (state) => state.turnTimeMs,
-    /** Running out of time loses the game. */
-    onTimeout: (state, player) => ({ ...state, timedOut: player }),
+  /** Each turn may take all the time that the player has left. That makes it a total clock. */
+  phaseTimer: {
+    limitMs: ({ timeLeftMs, turn }) => timeLeftMs && timeLeftMs[turn]!,
+    onTimeout: (state, _missing, { now }) => ({
+      ...state,
+      timeLeftMs: timeLeftAt(Math.min(now, state.turnEndsAt!), state), // the server may be late
+      forfeit: { player: state.turn, reason: 'timedOut' },
+    }),
   },
 });
 
