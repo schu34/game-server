@@ -44,11 +44,12 @@ export function GameScreen({ gameId }: { gameId: string }) {
         {view.status !== 'lobby' && (
           <ui.Board
             view={view}
-            canMove={waitingForMe && !game.pending}
+            canMove={waitingForMe}
             move={(move) => void game.move(move)}
             nameOf={(player) => nameOf(view, player)}
           />
         )}
+        {game.pending && <p className="muted sending">Sending…</p>}
         {game.actionError && (
           <p className="error" role="alert">
             {game.actionError.message}

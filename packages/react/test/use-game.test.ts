@@ -88,6 +88,75 @@ describe('useGame', () => {
     expect(result.current.actionError).toBe(null);
   });
 
+  it('sends one move at a time', async () => {
+    const { session, push } = fakeSession();
+    let answer!: (game: GameView) => void;
+    const move = vi.spyOn(session, 'move').mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    const { result } = await openGame(session);
+    push(view(1, { phase: 1 }));
+    await act(async () => {
+      void result.current.move('m'); // a double-click, before the page is drawn again
+      void result.current.move('m');
+    });
+    expect(result.current.pending).toBe(true);
+    await act(async () => answer(view(2, { phase: 1 })));
+    expect(result.current.pending).toBe(false);
+    expect(move).toHaveBeenCalledOnce();
+  });
+
+  it("doesn't wait for an answer once the game has moved on", async () => {
+    const { session, push } = fakeSession();
+    let fail!: (error: Error) => void;
+    vi.spyOn(session, 'move').mockReturnValueOnce(new Promise((_, reject) => (fail = reject)));
+    const { result } = await openGame(session);
+    push(view(1, { phase: 1 }));
+    await act(async () => void result.current.move('first'));
+    push(view(2, { phase: 1 })); // another player decided
+    expect(result.current.pending).toBe(true);
+    push(view(3, { phase: 2 }));
+    expect(result.current.pending).toBe(false);
+
+    vi.mocked(session.move).mockReturnValueOnce(new Promise(() => {}));
+    await act(async () => void result.current.move('second'));
+    await act(async () => fail(new GameClientError(409, 'CONFLICT', 'Too late')));
+    expect(result.current.pending, 'the second move still is').toBe(true);
+    expect(result.current.actionError, 'the error was for the first move').toBe(null);
+  });
+
+  it('reports a late refusal, but not a lost connection, after the game has moved on', async () => {
+    const { session, push } = fakeSession();
+    const { result } = await openGame(session);
+    for (const [phase, error, shown] of [
+      [1, new TypeError('Failed to fetch'), undefined],
+      [2, new GameClientError(409, 'CONFLICT', 'Too late'), 'Too late'],
+    ] as const) {
+      let fail!: (error: Error) => void;
+      vi.spyOn(session, 'move').mockReturnValueOnce(new Promise((_, reject) => (fail = reject)));
+      push(view(phase));
+      await act(async () => void result.current.move('m'));
+      push(view(phase + 1));
+      await act(async () => fail(error));
+      expect(result.current.actionError?.message).toBe(shown);
+    }
+  });
+
+  it('lets the player try again if the server never answers', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const { session, push } = fakeSession();
+    let answer!: (game: GameView) => void;
+    vi.spyOn(session, 'move').mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    const { result } = await openGame(session);
+    push(view(1, { phase: 1 }));
+    await act(async () => void result.current.move('m'));
+    await act(async () => vi.advanceTimersByTime(9_999));
+    expect(result.current.pending).toBe(true);
+    await act(async () => vi.advanceTimersByTime(1));
+    expect(result.current.pending).toBe(false);
+    expect(result.current.actionError?.message).toMatch(/didn’t answer/);
+    await act(async () => answer(view(2, { phase: 1 })));
+    expect(result.current.actionError, 'it did after all').toBe(null);
+  });
+
   it('says when the connection is lost and back', async () => {
     const { session, drop, reconnect } = fakeSession();
     const { result } = await openGame(session);

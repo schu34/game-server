@@ -109,20 +109,28 @@ describe('GameScreen', () => {
     expect(button('Start game')).toBeTruthy();
   });
 
-  it('lets a player move only on their turn, and not while a move is on its way', async () => {
+  it('lets a player move only on their turn', async () => {
     const { session, show } = await openAndJoin();
     show(started({ activePlayers: ['bob'] }));
     expect(button('Move').disabled).toBe(true);
     show(started({ activePlayers: ['ada'], version: 2 }));
-    expect(button('Move').disabled).toBe(false);
-
-    let answer!: (view: StartedGameView) => void;
-    const move = vi.spyOn(session, 'move').mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    const move = vi.spyOn(session, 'move').mockResolvedValue(started({ version: 3, phase: 2 }));
     await click('Move');
     expect(move).toHaveBeenCalledExactlyOnceWith('m', 1);
     expect(button('Move').disabled).toBe(true);
-    await act(async () => answer(started({ activePlayers: ['ada'], version: 3, phase: 2 })));
+  });
+
+  it('leaves the board as it is while a move is on its way, so that a choice is not lost if it fails', async () => {
+    const { session, show } = await openAndJoin();
+    show(started({ activePlayers: ['ada'] }));
+    let fail!: (error: Error) => void;
+    vi.spyOn(session, 'move').mockReturnValue(new Promise((_, reject) => (fail = reject)));
+    await click('Move');
+    expect(screen.getByText('Sending…')).toBeTruthy();
     expect(button('Move').disabled).toBe(false);
+    await act(async () => fail(new Error('No connection')));
+    expect(screen.queryByText('Sending…')).toBe(null);
+    expect(screen.getByRole('alert').textContent).toBe('No connection');
   });
 
   it('never lets a spectator move', async () => {

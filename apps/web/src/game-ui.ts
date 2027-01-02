@@ -7,9 +7,12 @@ import type { Json, PlayerId, StartedGameView } from '@gs/sdk';
  */
 export type BoardProps<TState extends Json, TMove extends Json> = {
   view: StartedGameView<TState, TMove>;
-  /** Is the game waiting for this player, with no move already on its way? Never true for a spectator. */
+  /** Is the game waiting for this player? Stays true while their move is on its way. Never true for a spectator. */
   canMove: boolean;
-  /** Send a move chosen from this `view`. The app shows the error if it's refused. */
+  /**
+   * Send a move chosen from this `view`. The app says that it's being sent, ignores any other move until that's over,
+   * and shows the error if it's refused.
+   */
   move(move: TMove): void;
   /** A player's name, or "You". */
   nameOf(player: PlayerId): string;

@@ -98,6 +98,17 @@ form {
   color: var(--error);
 }
 
+/* Most moves are answered at once: don't flash the message for those. */
+.sending {
+  animation: appear 0s 0.5s backwards;
+}
+
+@keyframes appear {
+  from {
+    visibility: hidden;
+  }
+}
+
 label {
   display: grid;
   gap: 4px;

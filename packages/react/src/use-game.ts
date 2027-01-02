@@ -15,18 +15,19 @@ export type LiveGame<TState extends Json, TMove extends Json> = {
   connectionError: Error | null;
   /**
    * Send a move chosen from this `view`. If the game has moved on since, the server refuses it.
-   * Never rejects: see `actionError`.
+   * Ignored while another move or `start` is pending. Never rejects: see `actionError`.
    */
   move(move: TMove): Promise<void>;
   /** Start the game before it's full. */
   start(): Promise<void>;
-  /** True while a move or `start` is on its way. */
+  /** True while a move or `start` is on its way: until the server answers, the game moves on, or it has taken too long. */
   pending: boolean;
-  /** Why the last move or `start` was refused, if it was. Cleared by the next one, and when the game moves on. */
+  /** Why the last move or `start` was refused or got no answer, if so. Cleared by the next one, and when the game moves on. */
   actionError: Error | null;
 };
 
 const RETRY_MS = 1000;
+const ANSWER_TIMEOUT_MS = 10_000;
 
 /** The client gives up on these too: trying again can't help. */
 const isPermanent = (error: unknown) =>
@@ -52,15 +53,29 @@ export function useGame<TState extends Json, TMove extends Json>(
   const [pending, setPending] = useState(false);
   const [actionError, setActionError] = useState<Error | null>(null);
   const latest = useRef<GameView<TState, TMove> | null>(null);
+  /** The last move or `start`, and whether it's still pending. A ref, so that a double-click can't send two. */
+  const lastAction = useRef({ pending: false });
+
+  const settle = useCallback((action: { pending: boolean }) => {
+    action.pending = false;
+    if (action === lastAction.current) setPending(false);
+  }, []);
 
   // Views come from the stream and from the responses to moves: keep whichever is newest.
-  const accept = useCallback((next: GameView<TState, TMove>) => {
-    if (latest.current && next.version <= latest.current.version) return;
-    if (phaseOf(next) !== phaseOf(latest.current)) setActionError(null);
-    latest.current = next;
-    setView(next);
-    setDeadline(localDeadline(next));
-  }, []);
+  const accept = useCallback(
+    (next: GameView<TState, TMove>) => {
+      if (latest.current && next.version <= latest.current.version) return;
+      if (phaseOf(next) !== phaseOf(latest.current)) {
+        // Don't wait for the answer to a move for an earlier phase: it may never come.
+        settle(lastAction.current);
+        setActionError(null);
+      }
+      latest.current = next;
+      setView(next);
+      setDeadline(localDeadline(next));
+    },
+    [settle],
+  );
 
   useEffect(() => {
     let closed = false;
@@ -99,15 +114,28 @@ export function useGame<TState extends Json, TMove extends Json>(
     };
   }, [viewer, accept]);
 
-  const act = async (action: () => Promise<GameView<TState, TMove>>) => {
+  const act = async (send: () => Promise<GameView<TState, TMove>>) => {
+    if (lastAction.current.pending) return;
+    const action = { pending: true };
+    lastAction.current = action;
     setPending(true);
     setActionError(null);
+    // The answer can still come after this, and then replaces the error.
+    const timeout = setTimeout(() => {
+      if (!action.pending) return;
+      settle(action);
+      setActionError(new Error('The server didn’t answer. Try again.'));
+    }, ANSWER_TIMEOUT_MS);
     try {
-      accept(await action());
+      accept(await send());
+      if (action === lastAction.current) setActionError(null);
     } catch (error) {
-      setActionError(error as Error);
+      // Once it's no longer pending, only the server's own refusal is news: a lost connection isn't.
+      const isNews = action.pending || error instanceof GameClientError;
+      if (isNews && action === lastAction.current) setActionError(error as Error);
     } finally {
-      setPending(false);
+      clearTimeout(timeout);
+      settle(action);
     }
   };
 
