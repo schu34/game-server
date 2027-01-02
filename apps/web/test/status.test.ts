@@ -1,5 +1,4 @@
-import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { describe, expect, it } from 'vitest';
 import type { GameView, LobbyGameView, StartedGameView } from '@gs/sdk';
 import { statusOf } from '../src/status.ts';
 
@@ -27,25 +26,24 @@ const started = (fields: Partial<StartedGameView>): GameView => ({
 describe('statusOf', () => {
   it('says how many players a lobby needs', () => {
     const type = { type: 'some-game', minPlayers: 4, maxPlayers: 5 };
-    assert.equal(statusOf(lobby), 'Waiting for players.');
-    assert.equal(statusOf(lobby, type), 'Waiting for 1 more player.');
-    assert.equal(statusOf(lobby, { ...type, minPlayers: 2 }), 'Ready to start, with room for 2 more.');
+    expect(statusOf(lobby)).toBe('Waiting for players.');
+    expect(statusOf(lobby, type)).toBe('Waiting for 1 more player.');
+    expect(statusOf(lobby, { ...type, minPlayers: 2 })).toBe('Ready to start, with room for 2 more.');
   });
 
   it('says who the game is waiting for', () => {
-    assert.equal(statusOf(started({ activePlayers: ['bob', 'ada'] })), 'Your turn.');
-    assert.equal(statusOf(started({ activePlayers: ['bob', 'cy'] })), 'Waiting for Bob and Cy.');
-    assert.equal(statusOf(started({ activePlayers: ['ada'], you: null })), 'Waiting for Ada.');
+    expect(statusOf(started({ activePlayers: ['bob', 'ada'] }))).toBe('Your turn.');
+    expect(statusOf(started({ activePlayers: ['bob', 'cy'] }))).toBe('Waiting for Bob and Cy.');
+    expect(statusOf(started({ activePlayers: ['ada'], you: null }))).toBe('Waiting for Ada.');
   });
 
   it('says how the game ended', () => {
-    assert.equal(statusOf(started({ outcome: { draw: true } })), 'It’s a draw.');
-    assert.equal(statusOf(started({ outcome: { winners: ['ada'] } })), 'You win!');
-    assert.equal(statusOf(started({ outcome: { winners: ['bob', 'ada'] } })), 'You and Bob win!');
-    assert.equal(statusOf(started({ outcome: { winners: ['bob'] } })), 'Bob wins.');
-    assert.equal(statusOf(started({ outcome: { winners: ['bob', 'cy'] } })), 'Bob and Cy win.');
-    assert.equal(
-      statusOf(started({ outcome: { winners: ['bob'] } }), undefined, ['ada']),
+    expect(statusOf(started({ outcome: { draw: true } }))).toBe('It’s a draw.');
+    expect(statusOf(started({ outcome: { winners: ['ada'] } }))).toBe('You win!');
+    expect(statusOf(started({ outcome: { winners: ['bob', 'ada'] } }))).toBe('You and Bob win!');
+    expect(statusOf(started({ outcome: { winners: ['bob'] } }))).toBe('Bob wins.');
+    expect(statusOf(started({ outcome: { winners: ['bob', 'cy'] } }))).toBe('Bob and Cy win.');
+    expect(statusOf(started({ outcome: { winners: ['bob'] } }), undefined, ['ada'])).toBe(
       'You ran out of time. Bob wins.',
     );
   });

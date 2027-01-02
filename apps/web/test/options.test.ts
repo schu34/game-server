@@ -1,5 +1,4 @@
-import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { describe, expect, it } from 'vitest';
 import type { Options } from '@gs/sdk';
 import { configFrom, settingsOf } from '../src/options.ts';
 
@@ -17,7 +16,7 @@ function form(fields: Record<string, string>): FormData {
 
 describe('configFrom', () => {
   it('turns a submitted form into a config', () => {
-    assert.deepEqual(configFrom(options, form({ rounds: '5', wild: 'on', timeMs: '1.5' })), {
+    expect(configFrom(options, form({ rounds: '5', wild: 'on', timeMs: '1.5' }))).toEqual({
       rounds: 5,
       wild: true,
       timeMs: 1500,
@@ -25,18 +24,18 @@ describe('configFrom', () => {
   });
 
   it('takes an unchecked box as false, and a blank time as no limit', () => {
-    assert.deepEqual(configFrom(options, form({ rounds: '3', timeMs: '' })), { rounds: 3, wild: false, timeMs: null });
+    expect(configFrom(options, form({ rounds: '3', timeMs: '' }))).toEqual({ rounds: 3, wild: false, timeMs: null });
   });
 });
 
 describe('settingsOf', () => {
   it("puts a game's settings into words", () => {
-    assert.deepEqual(settingsOf(options, { rounds: 5, wild: true, timeMs: 1500 }), [
+    expect(settingsOf(options, { rounds: 5, wild: true, timeMs: 1500 })).toEqual([
       'Rounds: 5',
       'Wild: yes',
       'Time: 1.5 s',
     ]);
-    assert.deepEqual(settingsOf(options, { rounds: 5, wild: false, timeMs: null }), [
+    expect(settingsOf(options, { rounds: 5, wild: false, timeMs: null })).toEqual([
       'Rounds: 5',
       'Wild: no',
       'Time: no limit',

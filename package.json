@@ -12,7 +12,7 @@
     "typecheck": "tsc -p tsconfig.json && pnpm -r --if-present run typecheck",
     "lint": "eslint .",
     "build": "pnpm -r --if-present run build",
-    "test": "LOG_LEVEL=silent node --test 'packages/*/test/**/*.test.ts' 'games/*/test/**/*.test.ts' 'apps/*/test/**/*.test.ts'",
+    "test": "LOG_LEVEL=silent node --test 'packages/!(react)/test/**/*.test.ts' 'games/*/test/**/*.test.ts' 'apps/!(web)/test/**/*.test.ts' && pnpm -r --if-present run test",
     "demo": "node games/tic-tac-toe/cli/play.ts",
     "demo:undercut": "node games/undercut/cli/play.ts",
     "demo:blackjack": "node games/blackjack/cli/play.ts",
