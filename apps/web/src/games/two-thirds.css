@@ -1,0 +1,14 @@
+.two-thirds {
+  display: grid;
+  gap: 8px;
+}
+
+.two-thirds.result {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.two-thirds ul {
+  margin: 0;
+  padding-left: 20px;
+}

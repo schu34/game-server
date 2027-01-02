@@ -260,6 +260,9 @@ importers:
       '@gs/game-tic-tac-toe':
         specifier: workspace:*
         version: link:../../games/tic-tac-toe
+      '@gs/game-two-thirds':
+        specifier: workspace:*
+        version: link:../../games/two-thirds
       '@gs/game-undercut':
         specifier: workspace:*
         version: link:../../games/undercut
