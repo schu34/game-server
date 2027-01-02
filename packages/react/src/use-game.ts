@@ -65,8 +65,9 @@ export function useGame<TState extends Json, TMove extends Json>(
   const accept = useCallback(
     (next: GameView<TState, TMove>) => {
       if (latest.current && next.version <= latest.current.version) return;
-      if (phaseOf(next) !== phaseOf(latest.current)) {
-        // Don't wait for the answer to a move for an earlier phase: it may never come.
+      // A game can end without a new phase, as when a player resigns out of turn.
+      if (phaseOf(next) !== phaseOf(latest.current) || next.status !== latest.current?.status) {
+        // Don't wait for the answer to an earlier move: it may never come.
         settle(lastAction.current);
         setActionError(null);
       }
