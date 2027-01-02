@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GameClientError, PlayerSession } from '@gs/client';
 import type { GameView, LobbyGameView, StartedGameView } from '@gs/sdk';
 import { defineGameUi } from '../src/game-ui.ts';
@@ -82,6 +82,8 @@ beforeEach(() => {
   vi.spyOn(server, 'gameTypes').mockResolvedValue([{ type: 'some-game', minPlayers: 2, maxPlayers: 3 }]);
 });
 
+afterEach(() => void vi.useRealTimers());
+
 describe('GameScreen', () => {
   it('lets someone join, then start the game once there are enough players', async () => {
     const { session, show, join } = await openAndJoin();
@@ -95,6 +97,16 @@ describe('GameScreen', () => {
     vi.spyOn(session, 'start').mockResolvedValue(started({ version: 3 }));
     await click('Start game');
     expect(button('Move')).toBeTruthy();
+  });
+
+  it('offers to start the game even if the first request for the list of games failed', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    vi.mocked(server.gameTypes).mockRejectedValueOnce(new Error('server is down'));
+    const { show } = await openAndJoin();
+    show({ ...lobby, you: 'ada', players: base.players, version: 2 });
+    expect(screen.queryByRole('button', { name: 'Start game' })).toBe(null);
+    await act(async () => vi.advanceTimersByTime(2000));
+    expect(button('Start game')).toBeTruthy();
   });
 
   it('lets a player move only on their turn, and not while a move is on its way', async () => {
