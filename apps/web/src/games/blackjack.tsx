@@ -43,7 +43,6 @@ function Hand({ name, cards, note }: { name: string; cards: readonly VisibleCard
 
 function Board({ view, canMove, move, nameOf }: Props) {
   const { hand, hands, dealer, order, seats, history } = view.state;
-  const lastHand = history.at(-1);
   const act = (action: BlackjackMove['action']) => (canMove ? () => move({ action }) : undefined);
   return (
     <>
@@ -69,7 +68,8 @@ function Board({ view, canMove, move, nameOf }: Props) {
           )}
         </section>
       )}
-      {lastHand && <Result result={lastHand} order={order} nameOf={nameOf} />}
+      {/* All of them, newest first: one move can end several hands, when the next deal leaves nobody anything to do. */}
+      {history.map((result) => <Result key={result.hand} result={result} order={order} nameOf={nameOf} />).reverse()}
     </>
   );
 }
