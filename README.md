@@ -61,7 +61,8 @@ A game is pure functions over JSON state (`GameDefinition<TState, TMove, TConfig
 - `outcome(state)` → `null` | `{ winners }` | `{ draw: true }`
 - `view?(state, viewer)` → redacted state. **Required for any game with hidden information** (example: `games/blackjack`).
   The server refuses to send a view that has the game's seed in it
-- `legalMoves?(state, player)` → every move the player can make now, as a client would send it. The server sends it to that
+- `legalMoves?(state, player)` → every way the player can take their turn now, as a client would send it, but not what they
+  can do at any time, such as resigning. The server sends it to that
   player as `legalMoves` in their view, so that clients don't need to know the rules. It doesn't go through `view`, so it
   must not give away anything they can't see
 - `parseConfig(input)` → validated config (`undefined` if none was sent); use `noConfig` if the game takes none. Every view
@@ -106,19 +107,17 @@ turnTimer: {
 
 The helper sets `turnEndsAt` after every move, even one that keeps the turn, and clears it when the game ends.
 
-If some moves are allowed out of turn, such as resigning or answering a draw offer, use `defineGame` and check in
-`parseMove`:
+If some moves are allowed out of turn, such as resigning or answering a draw offer, say which:
 
 ```ts
-parseMove(input, state, player): Result<Move> {
-  if (isResignation(input)) return ok({ resign: true });
-  if (player !== state.turn) return notYourTurn();
-  // …
-}
+outOfTurn: (move) => 'resign' in move,
 ```
 
-Such a game should also define `phase` (below), or an out-of-turn move would invalidate the one the other player is
-choosing. Counting the turns works, as long as it includes those that end because time ran out.
+`parseMove` is then called for every player. If it isn't their turn, only these moves are let through.
+
+Leave them out of `legalMoves`, which lists the ways to take a turn. If such a move can leave the game going, as a draw
+offer does, also define `phase` (below), or it would invalidate the move that the other player is choosing. Counting the
+turns works, as long as it includes those that end because time ran out.
 
 ### Everyone decides at once: `defineSimultaneousGame`
 

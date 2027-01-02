@@ -127,8 +127,10 @@ export interface GameDefinition<TState extends Json = Json, TMove extends Json =
   onDeadline?(state: TState, ctx: TransitionContext): TState;
 
   /**
-   * Every move this player could make now, each written as a client would send it, so that `parseMove` accepts it.
-   * Empty if there are none, such as when it isn't their turn (`defineTurnBasedGame` sees to that).
+   * Every way this player could take their turn now, each written as a client would send it, so that `parseMove` accepts
+   * it. Empty if there are none, such as when it isn't their turn (`defineTurnBasedGame` sees to that). Leave out what
+   * they can do at any time, such as resigning: clients know about that, and with it in the list, `startGame` and
+   * `playMove` couldn't tell when a player is stuck.
    *
    * Optional: leave it out if there are too many to list. The server sends the list to that player with their view,
    * so clients don't need to know the rules. It DOESN'T go through `view`: the list, or a move missing from it, must
@@ -237,8 +239,9 @@ export type StartedGameView<TState extends Json = Json, TMove extends Json = Jso
   phase: number;
   state: TState;
   /**
-   * Every move you can make now, ready to send. Empty if there are none, or the game is over. Left out for spectators,
-   * by games that don't list their moves, and if the game failed to list them.
+   * Every way you can take your turn now, ready to send. Empty if there are none, or the game is over. It doesn't have
+   * what you can do at any time, such as resigning. Left out for spectators, by games that don't list their moves, and if
+   * the game failed to list them.
    */
   legalMoves?: TMove[];
 };

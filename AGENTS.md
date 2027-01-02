@@ -114,11 +114,11 @@ weaken a failing test to get there; fix the cause, or say plainly that you could
 2. **Pick the shape.**
    - Players take turns → `defineTurnBasedGame` (see `games/tic-tac-toe`). It rejects moves out of turn.
      Pass the turn with `nextPlayer`; if the order matters, keep it in state as an array.
-   - Some moves are allowed out of turn (resigning, draw offers) → `defineGame`. The server doesn't check
-     turns, so `parseMove` must: return `notYourTurn()` for every move the player can't make now, define
-     `phase`, and test each kind of move from a player whose turn it isn't.
+     If some moves are allowed out of turn (resigning, draw offers), say which with `outOfTurn`, leave them out of
+     `legalMoves`, and test each from a player whose turn it isn't. Define `phase` too if the game can go on after one.
    - Some of each (place your ships together, then take turns to fire) → `defineGame`, with a `phase` that stays the
-     same until everyone deciding together has decided.
+     same until everyone deciding together has decided. The server doesn't check turns, so `parseMove` must: return
+     `notYourTurn()` for every move the player can't make now.
    - Everyone decides, then the round resolves → `defineSimultaneousGame` (see `games/two-thirds`).
      Don't hand-roll pending decisions; the helper already hides them, tracks who it's waiting on and sets
      `phase`. Leave `phase` out of a `defineGame` game unless several players can act at once, or out of turn.
